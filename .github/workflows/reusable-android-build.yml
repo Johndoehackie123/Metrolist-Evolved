@@ -222,8 +222,9 @@ jobs:
             "${extra_args[@]}" > >(tee "$log") 2> >(tee -a "$log" >&2); then
             ktlint_details="$(cat androidApp/build/reports/ktlint/*/*.txt shared/build/reports/ktlint/*/*.txt 2>/dev/null | tr '\n' ' ' | head -c 1500 || true)"
             lint_details="$(grep -E 'Error:.*\[.*\]' androidApp/build/reports/lint-results-debug.txt 2>/dev/null | tr '\n' ' ' | head -c 1000 || true)"
-            err_lines="$(grep -E '^(e: |> Task .* FAILED|FAILURE:|\* What went wrong:|  > |.*Exception|.*FAILED$|Error:)' "$log" | head -c 1800 | tr '\n' ' ' || true)"
-            echo "::error title=Android build failed::ERRORS: ${err_lines} || KTLINT: ${ktlint_details} || LINT: ${lint_details}"
+            err_lines="$(grep -iE '(e: |error:|unresolved|mismatch|cannot|> Task .* FAILED|FAILURE:|\* What went wrong:|  > |.*Exception|.*FAILED$)' "$log" | head -c 2500 | tr '\n' ' ' || true)"
+            tail_lines="$(tail -n 35 "$log" | tr '\n' ' ' | head -c 1500 || true)"
+            echo "::error title=Android build failed::ERRORS: ${err_lines} || TAIL: ${tail_lines} || KTLINT: ${ktlint_details} || LINT: ${lint_details}"
             exit 1
           fi
 
