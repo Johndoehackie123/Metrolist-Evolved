@@ -913,7 +913,7 @@ internal fun buildDiscordActivity(
             positionMs = playback.positionMs,
             isPlaying = playback.isPlaying,
             source = settings.discordLyricSource,
-            globalOffsetMs = settings.lyricsGlobalOffsetMs,
+            globalOffsetMs = settings.globalLyricsOffsetMs,
         ) ?: fallbackLyric
     return DiscordActivityBuilder.build(
         song = song,

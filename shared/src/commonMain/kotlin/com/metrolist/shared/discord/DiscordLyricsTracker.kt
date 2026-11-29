@@ -148,7 +148,7 @@ object DiscordLyricsTracker {
         positionMs: Long,
         isPlaying: Boolean,
         source: DiscordLyricSource = Settings.shared.discordLyricSource,
-        globalOffsetMs: Int = Settings.shared.lyricsGlobalOffsetMs,
+        globalOffsetMs: Int = Settings.shared.globalLyricsOffsetMs,
         showLiveLyrics: Boolean = Settings.shared.discordShowLiveLyrics,
     ): DiscordActiveLyricSnapshot? {
         if (!isPlaying || songId == null || !showLiveLyrics) return null

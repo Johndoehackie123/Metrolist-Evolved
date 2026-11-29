@@ -159,7 +159,7 @@ object DiscordRpcState {
                 positionMs = positionMs,
                 isPlaying = isPlaying,
                 source = settings.discordLyricSource,
-                globalOffsetMs = settings.lyricsGlobalOffsetMs,
+                globalOffsetMs = settings.globalLyricsOffsetMs,
             )
         val activity =
             DiscordActivityBuilder.build(
