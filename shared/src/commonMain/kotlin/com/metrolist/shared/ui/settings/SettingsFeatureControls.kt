@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -98,7 +99,6 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.SignatureThemeCatalog
-import com.metrolist.shared.ui.theme.SignatureThemeCategory
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.theme.themeColorScheme
 import org.jetbrains.compose.resources.stringResource
@@ -849,8 +849,8 @@ internal fun signatureThemeTitle(theme: SignatureTheme): String =
         SignatureTheme.DRACULA -> stringResource(Res.string.signature_theme_dracula)
         SignatureTheme.TOKYO_NIGHT -> stringResource(Res.string.signature_theme_tokyo_night)
         SignatureTheme.ROSE_PINE -> stringResource(Res.string.signature_theme_rose_pine)
-        SignatureTheme.SOLARIZED -> stringResource(Res.string.signature_theme_solarized)
-        SignatureTheme.GRUVBOX -> stringResource(Res.string.signature_theme_gruvbox)
+        SignatureTheme.SOLARIZED_OCEAN -> stringResource(Res.string.signature_theme_solarized)
+        SignatureTheme.GRUVBOX_WARM -> stringResource(Res.string.signature_theme_gruvbox)
         SignatureTheme.AURORA_BOREALIS -> stringResource(Res.string.signature_theme_aurora_borealis)
         SignatureTheme.SUNSET_SYNTHWAVE -> stringResource(Res.string.signature_theme_sunset_synthwave)
         SignatureTheme.DEEP_OCEAN -> stringResource(Res.string.signature_theme_deep_ocean)
@@ -871,8 +871,8 @@ private fun signatureThemeSubtitle(theme: SignatureTheme): String =
         SignatureTheme.DRACULA -> stringResource(Res.string.signature_theme_dracula_subtitle)
         SignatureTheme.TOKYO_NIGHT -> stringResource(Res.string.signature_theme_tokyo_night_subtitle)
         SignatureTheme.ROSE_PINE -> stringResource(Res.string.signature_theme_rose_pine_subtitle)
-        SignatureTheme.SOLARIZED -> stringResource(Res.string.signature_theme_solarized_subtitle)
-        SignatureTheme.GRUVBOX -> stringResource(Res.string.signature_theme_gruvbox_subtitle)
+        SignatureTheme.SOLARIZED_OCEAN -> stringResource(Res.string.signature_theme_solarized_subtitle)
+        SignatureTheme.GRUVBOX_WARM -> stringResource(Res.string.signature_theme_gruvbox_subtitle)
         SignatureTheme.AURORA_BOREALIS -> stringResource(Res.string.signature_theme_aurora_borealis_subtitle)
         SignatureTheme.SUNSET_SYNTHWAVE -> stringResource(Res.string.signature_theme_sunset_synthwave_subtitle)
         SignatureTheme.DEEP_OCEAN -> stringResource(Res.string.signature_theme_deep_ocean_subtitle)
@@ -889,21 +889,20 @@ internal fun SignatureThemeGallerySetting(onSettingValueChanged: () -> Unit) {
     val haptics = rememberMetrolistHaptics()
     val scheme = MaterialTheme.colorScheme
     val isDarkPreview = scheme.surface.luminance() < 0.5f
-    var selectedCategory by remember { mutableStateOf<SignatureThemeCategory?>(null) }
+    var selectedDeveloperFilter by remember { mutableStateOf<Boolean?>(null) }
 
-    val filterOptions =
+    val filterOptions: List<Pair<Boolean?, String>> =
         listOf(
             null to stringResource(Res.string.signature_theme_category_all),
-            SignatureThemeCategory.AESTHETIC to stringResource(Res.string.signature_theme_category_aesthetic),
-            SignatureThemeCategory.ATMOSPHERIC to stringResource(Res.string.signature_theme_category_atmospheric),
+            true to stringResource(Res.string.signature_theme_category_aesthetic),
+            false to stringResource(Res.string.signature_theme_category_atmospheric),
         )
 
     val displayedDefs =
-        remember(selectedCategory) {
-            if (selectedCategory == null) {
-                SignatureThemeCatalog.all
-            } else {
-                SignatureThemeCatalog.all.filter { it.category == selectedCategory }
+        remember(selectedDeveloperFilter) {
+            when (selectedDeveloperFilter) {
+                null -> SignatureThemeCatalog
+                else -> SignatureThemeCatalog.filter { it.isDeveloperAesthetic == selectedDeveloperFilter }
             }
         }
 
@@ -927,11 +926,11 @@ internal fun SignatureThemeGallerySetting(onSettingValueChanged: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             filterOptions.forEach { (category, label) ->
-                val active = selectedCategory == category
+                val active = selectedDeveloperFilter == category
                 Surface(
                     onClick = {
                         haptics.perform(HapticEvent.PRESS)
-                        selectedCategory = category
+                        selectedDeveloperFilter = category
                     },
                     shape = CircleShape,
                     color = if (active) scheme.primaryContainer else scheme.surfaceContainerHigh,
@@ -958,7 +957,7 @@ internal fun SignatureThemeGallerySetting(onSettingValueChanged: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            if (selectedCategory == null) {
+            if (selectedDeveloperFilter == null) {
                 val dynamicActive = settings.signatureTheme == SignatureTheme.DYNAMIC
                 SignatureThemePreviewCard(
                     title = signatureThemeTitle(SignatureTheme.DYNAMIC),
@@ -978,15 +977,16 @@ internal fun SignatureThemeGallerySetting(onSettingValueChanged: () -> Unit) {
             }
             displayedDefs.forEach { def ->
                 val active = settings.signatureTheme == def.theme
+                val lightCard = lerp(def.lightSurface, def.lightPrimary, 0.14f)
                 SignatureThemePreviewCard(
                     title = signatureThemeTitle(def.theme),
                     subtitle = signatureThemeSubtitle(def.theme),
                     active = active,
                     previewBg = if (isDarkPreview) def.darkSurface else def.lightSurface,
-                    previewCard = if (isDarkPreview) def.darkContainer else def.lightContainer,
-                    primaryDot = if (isDarkPreview) def.darkPrimary else def.seedColor,
-                    secondaryDot = def.secondarySeed,
-                    tertiaryDot = def.tertiarySeed,
+                    previewCard = if (isDarkPreview) def.darkSurfaceContainer else lightCard,
+                    primaryDot = if (isDarkPreview) def.darkPrimary else def.lightPrimary,
+                    secondaryDot = def.darkSecondary,
+                    tertiaryDot = def.darkTertiary,
                     onClick = {
                         haptics.perform(HapticEvent.PRESS)
                         settings.signatureTheme = def.theme
