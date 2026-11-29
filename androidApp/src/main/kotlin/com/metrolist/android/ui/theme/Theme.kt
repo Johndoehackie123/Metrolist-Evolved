@@ -75,15 +75,25 @@ fun MetrolistTheme(
     }
     val isTv = remember(context) { context.isAndroidTv() }
     val paletteStyle = Settings.shared.themePaletteStyle
+    val signatureTheme = Settings.shared.signatureTheme
 
-    val useSystemDynamicColor = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val useSystemDynamicColor =
+        signatureTheme == com.metrolist.shared.settings.SignatureTheme.DYNAMIC &&
+            dynamicColor &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val systemContrast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) rememberSystemContrast(context) else 0f
     val contrastPreference = Settings.shared.themeContrastLevel
     val contrast = contrastPreference.contrastOverride ?: systemContrast.toDouble()
 
     val baseColorScheme =
-        if (useSystemDynamicColor) {
+        if (signatureTheme != com.metrolist.shared.settings.SignatureTheme.DYNAMIC) {
+            remember(signatureTheme, darkTheme, contrast) {
+                com.metrolist.shared.ui.theme
+                    .signatureColorScheme(signatureTheme, darkTheme, contrast)
+                    ?: themeColorScheme(themeColor, darkTheme, paletteStyle, contrast)
+            }
+        } else if (useSystemDynamicColor) {
             val configuration = LocalConfiguration.current
             val wallpaperSeed = colorResource(android.R.color.system_accent1_500)
             remember(context, configuration, darkTheme, contrast, contrastPreference, paletteStyle, wallpaperSeed) {

@@ -83,6 +83,7 @@ import com.metrolist.shared.settings.IconStyle
 import com.metrolist.shared.settings.MotionStyle
 import com.metrolist.shared.settings.NavLabelVisibility
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SignatureTheme
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.SurfaceCardStyle
 import com.metrolist.shared.settings.ThemeContrastLevel
@@ -96,6 +97,8 @@ import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.SignatureThemeCatalog
+import com.metrolist.shared.ui.theme.SignatureThemeCategory
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.theme.themeColorScheme
 import org.jetbrains.compose.resources.stringResource
@@ -831,6 +834,281 @@ internal fun AppearancePresetsSetting(onSettingValueChanged: () -> Unit) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun signatureThemeTitle(theme: SignatureTheme): String =
+    when (theme) {
+        SignatureTheme.DYNAMIC -> stringResource(Res.string.signature_theme_dynamic)
+        SignatureTheme.CATPPUCCIN_MOCHA -> stringResource(Res.string.signature_theme_catppuccin_mocha)
+        SignatureTheme.NORD_FROST -> stringResource(Res.string.signature_theme_nord_frost)
+        SignatureTheme.CYBERPUNK_NEON -> stringResource(Res.string.signature_theme_cyberpunk_neon)
+        SignatureTheme.DRACULA -> stringResource(Res.string.signature_theme_dracula)
+        SignatureTheme.TOKYO_NIGHT -> stringResource(Res.string.signature_theme_tokyo_night)
+        SignatureTheme.ROSE_PINE -> stringResource(Res.string.signature_theme_rose_pine)
+        SignatureTheme.SOLARIZED -> stringResource(Res.string.signature_theme_solarized)
+        SignatureTheme.GRUVBOX -> stringResource(Res.string.signature_theme_gruvbox)
+        SignatureTheme.AURORA_BOREALIS -> stringResource(Res.string.signature_theme_aurora_borealis)
+        SignatureTheme.SUNSET_SYNTHWAVE -> stringResource(Res.string.signature_theme_sunset_synthwave)
+        SignatureTheme.DEEP_OCEAN -> stringResource(Res.string.signature_theme_deep_ocean)
+        SignatureTheme.FOREST_MOSS -> stringResource(Res.string.signature_theme_forest_moss)
+        SignatureTheme.MIDNIGHT_VIOLET -> stringResource(Res.string.signature_theme_midnight_violet)
+        SignatureTheme.SAKURA_BLOSSOM -> stringResource(Res.string.signature_theme_sakura_blossom)
+        SignatureTheme.CRIMSON_VELVET -> stringResource(Res.string.signature_theme_crimson_velvet)
+        SignatureTheme.DESERT_GOLD -> stringResource(Res.string.signature_theme_desert_gold)
+    }
+
+@Composable
+private fun signatureThemeSubtitle(theme: SignatureTheme): String =
+    when (theme) {
+        SignatureTheme.DYNAMIC -> stringResource(Res.string.signature_theme_dynamic_subtitle)
+        SignatureTheme.CATPPUCCIN_MOCHA -> stringResource(Res.string.signature_theme_catppuccin_mocha_subtitle)
+        SignatureTheme.NORD_FROST -> stringResource(Res.string.signature_theme_nord_frost_subtitle)
+        SignatureTheme.CYBERPUNK_NEON -> stringResource(Res.string.signature_theme_cyberpunk_neon_subtitle)
+        SignatureTheme.DRACULA -> stringResource(Res.string.signature_theme_dracula_subtitle)
+        SignatureTheme.TOKYO_NIGHT -> stringResource(Res.string.signature_theme_tokyo_night_subtitle)
+        SignatureTheme.ROSE_PINE -> stringResource(Res.string.signature_theme_rose_pine_subtitle)
+        SignatureTheme.SOLARIZED -> stringResource(Res.string.signature_theme_solarized_subtitle)
+        SignatureTheme.GRUVBOX -> stringResource(Res.string.signature_theme_gruvbox_subtitle)
+        SignatureTheme.AURORA_BOREALIS -> stringResource(Res.string.signature_theme_aurora_borealis_subtitle)
+        SignatureTheme.SUNSET_SYNTHWAVE -> stringResource(Res.string.signature_theme_sunset_synthwave_subtitle)
+        SignatureTheme.DEEP_OCEAN -> stringResource(Res.string.signature_theme_deep_ocean_subtitle)
+        SignatureTheme.FOREST_MOSS -> stringResource(Res.string.signature_theme_forest_moss_subtitle)
+        SignatureTheme.MIDNIGHT_VIOLET -> stringResource(Res.string.signature_theme_midnight_violet_subtitle)
+        SignatureTheme.SAKURA_BLOSSOM -> stringResource(Res.string.signature_theme_sakura_blossom_subtitle)
+        SignatureTheme.CRIMSON_VELVET -> stringResource(Res.string.signature_theme_crimson_velvet_subtitle)
+        SignatureTheme.DESERT_GOLD -> stringResource(Res.string.signature_theme_desert_gold_subtitle)
+    }
+
+@Composable
+internal fun SignatureThemeGallerySetting(onSettingValueChanged: () -> Unit) {
+    val settings = Settings.shared
+    val haptics = rememberMetrolistHaptics()
+    val scheme = MaterialTheme.colorScheme
+    val isDarkPreview = scheme.surface.luminance() < 0.5f
+    var selectedCategory by remember { mutableStateOf<SignatureThemeCategory?>(null) }
+
+    val filterOptions =
+        listOf(
+            null to stringResource(Res.string.signature_theme_category_all),
+            SignatureThemeCategory.AESTHETIC to stringResource(Res.string.signature_theme_category_aesthetic),
+            SignatureThemeCategory.ATMOSPHERIC to stringResource(Res.string.signature_theme_category_atmospheric),
+        )
+
+    val displayedDefs =
+        remember(selectedCategory) {
+            if (selectedCategory == null) {
+                SignatureThemeCatalog.all
+            } else {
+                SignatureThemeCatalog.all.filter { it.category == selectedCategory }
+            }
+        }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.signature_theme_gallery_title),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            text = stringResource(Res.string.signature_theme_gallery_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+        )
+
+        // Category Filter Chips
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            filterOptions.forEach { (category, label) ->
+                val active = selectedCategory == category
+                Surface(
+                    onClick = {
+                        haptics.perform(HapticEvent.PRESS)
+                        selectedCategory = category
+                    },
+                    shape = CircleShape,
+                    color = if (active) scheme.primaryContainer else scheme.surfaceContainerHigh,
+                    border =
+                        BorderStroke(
+                            width = 1.dp,
+                            color = if (active) scheme.primary else scheme.outlineVariant.copy(alpha = 0.5f),
+                        ),
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (active) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+
+        // Live Preview Theme Cards
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (selectedCategory == null) {
+                val dynamicActive = settings.signatureTheme == SignatureTheme.DYNAMIC
+                SignatureThemePreviewCard(
+                    title = signatureThemeTitle(SignatureTheme.DYNAMIC),
+                    subtitle = signatureThemeSubtitle(SignatureTheme.DYNAMIC),
+                    active = dynamicActive,
+                    previewBg = scheme.surfaceContainerLowest,
+                    previewCard = scheme.surfaceContainerHigh,
+                    primaryDot = scheme.primary,
+                    secondaryDot = scheme.secondary,
+                    tertiaryDot = scheme.tertiary,
+                    onClick = {
+                        haptics.perform(HapticEvent.PRESS)
+                        settings.signatureTheme = SignatureTheme.DYNAMIC
+                        onSettingValueChanged()
+                    },
+                )
+            }
+            displayedDefs.forEach { def ->
+                val active = settings.signatureTheme == def.theme
+                SignatureThemePreviewCard(
+                    title = signatureThemeTitle(def.theme),
+                    subtitle = signatureThemeSubtitle(def.theme),
+                    active = active,
+                    previewBg = if (isDarkPreview) def.darkSurface else def.lightSurface,
+                    previewCard = if (isDarkPreview) def.darkContainer else def.lightContainer,
+                    primaryDot = if (isDarkPreview) def.darkPrimary else def.seedColor,
+                    secondaryDot = def.secondarySeed,
+                    tertiaryDot = def.tertiarySeed,
+                    onClick = {
+                        haptics.perform(HapticEvent.PRESS)
+                        settings.signatureTheme = def.theme
+                        onSettingValueChanged()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SignatureThemePreviewCard(
+    title: String,
+    subtitle: String,
+    active: Boolean,
+    previewBg: Color,
+    previewCard: Color,
+    primaryDot: Color,
+    secondaryDot: Color,
+    tertiaryDot: Color,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.width(156.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = if (active) scheme.primaryContainer.copy(alpha = 0.42f) else scheme.surfaceContainerHigh,
+        border =
+            BorderStroke(
+                width = if (active) 2.dp else 1.dp,
+                color = if (active) scheme.primary else scheme.outlineVariant.copy(alpha = 0.45f),
+            ),
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Mini UI preview canvas
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(previewBg)
+                        .border(1.dp, primaryDot.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+                        .padding(8.dp),
+            ) {
+                // Mini top pill + mock player bar
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(primaryDot))
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(secondaryDot))
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(tertiaryDot))
+                    }
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(16.dp)
+                                .clip(CircleShape)
+                                .background(previewCard)
+                                .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .width(48.dp)
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(primaryDot.copy(alpha = 0.85f)),
+                        )
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(tertiaryDot),
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    if (active) {
+                        Icon(
+                            imageVector = MetrolistIcons.Filled.Check,
+                            contentDescription = null,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        modifier = Modifier.singleLineMarquee(),
+                    )
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.singleLineMarquee(),
+                )
             }
         }
     }

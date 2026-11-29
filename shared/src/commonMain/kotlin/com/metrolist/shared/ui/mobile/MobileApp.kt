@@ -203,6 +203,7 @@ import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.COLLAPSED_ANCHOR
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
+import com.metrolist.shared.ui.components.ExpressiveHomeHeroCard
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
 import com.metrolist.shared.ui.components.MiniPlayer
 import com.metrolist.shared.ui.components.PopupContent
@@ -1151,6 +1152,22 @@ fun MobileApp(
                                                                     shapes = ButtonDefaults.shapes(),
                                                                 ) { Text(text.tryAgain) }
                                                             }
+                                                        }
+                                                    }
+                                                    if (homeState.error == null) {
+                                                        item(key = "expressive_home_hero") {
+                                                            ExpressiveHomeHeroCard(
+                                                                currentSong = playerState.currentSong,
+                                                                isPlaying = playerState.isPlaying,
+                                                                onTogglePlay = playbackController::togglePlayPause,
+                                                                onOpenPlayer = null,
+                                                                onShuffleClick = {
+                                                                    val songs = homeState.loadedHomeSongs().filter(isHomeItemEnabled)
+                                                                    playbackController.shuffleQueue(songs)
+                                                                },
+                                                                onFavoritesClick = { open(MobileRoute.Playlist(id = "liked", title = "")) },
+                                                                onLibraryClick = { selectTab(MobileRoute.Library) },
+                                                            )
                                                         }
                                                     }
                                                     if (homeState.chips.isNotEmpty()) {

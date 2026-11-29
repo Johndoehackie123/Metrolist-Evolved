@@ -203,6 +203,7 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalPlayerArtworkPrefetchUrls
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.PlayerVisualizerPill
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SleepTimerDialog
 import com.metrolist.shared.ui.components.TopRoundedSurfaceShape
@@ -212,6 +213,7 @@ import com.metrolist.shared.ui.components.VintageClassicBottomBar
 import com.metrolist.shared.ui.components.VintageClassicControls
 import com.metrolist.shared.ui.components.VintageClassicControlsText
 import com.metrolist.shared.ui.components.VintagePlayerControls
+import com.metrolist.shared.ui.components.VinylDiscOverlay
 import com.metrolist.shared.ui.components.adjacentArtworkUrls
 import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
@@ -219,9 +221,11 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsContrastScrim
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.playbackMarquee
+import com.metrolist.shared.ui.components.playerAmbientGlow
 import com.metrolist.shared.ui.components.playerControlBlend
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.components.rememberTrackMarquee
+import com.metrolist.shared.ui.components.rememberVinylRotation
 import com.metrolist.shared.ui.components.sheetBackContent
 import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -855,7 +859,9 @@ fun PlayerScreen(
             }
         }
 
-    val albumArtShape = RoundedCornerShape(PlayerArtworkCornerRadius)
+    val useVinylArtwork = !isTv && Settings.shared.playerVinylArtwork && Settings.shared.uiEnhancements
+    val vinylRotation by rememberVinylRotation(isPlaying = isPlaying && LocalPlayerContentActive.current)
+    val albumArtShape = if (useVinylArtwork) CircleShape else RoundedCornerShape(PlayerArtworkCornerRadius)
     val smallAlbumArtShape = if (isTv) albumArtShape else ComponentShapes.SmallThumbnailShape
     val albumArtBoundsTransform =
         remember(allowArtworkExpansion) {
@@ -1823,7 +1829,13 @@ fun PlayerScreen(
                                                             Box(
                                                                 modifier =
                                                                     Modifier
-                                                                        .sharedElement(
+                                                                        .playerAmbientGlow(
+                                                                            enabled =
+                                                                                Settings.shared.playerAmbientGlow &&
+                                                                                    Settings.shared.uiEnhancements,
+                                                                            primaryColor = MaterialTheme.colorScheme.primary,
+                                                                            secondaryColor = MaterialTheme.colorScheme.tertiary,
+                                                                        ).sharedElement(
                                                                             sharedContentState =
                                                                                 rememberSharedContentState(
                                                                                     ALBUM_ART_SHARED_KEY,
@@ -1832,7 +1844,9 @@ fun PlayerScreen(
                                                                             boundsTransform = albumArtBoundsTransform,
                                                                             clipInOverlayDuringTransition = OverlayClip(albumArtShape),
                                                                         ).aspectRatio(1f)
-                                                                        .clip(albumArtShape),
+                                                                        .graphicsLayer {
+                                                                            if (useVinylArtwork) rotationZ = vinylRotation
+                                                                        }.clip(albumArtShape),
                                                             ) {
                                                                 CrossfadeArtwork(
                                                                     animate = LocalPlayerContentActive.current,
@@ -1844,6 +1858,9 @@ fun PlayerScreen(
                                                                     contentScale = ContentScale.Crop,
                                                                 )
                                                                 if (!uiState.isLyricsVisible) artworkOverlay(Modifier.fillMaxSize())
+                                                                if (useVinylArtwork) {
+                                                                    VinylDiscOverlay(accentColor = MaterialTheme.colorScheme.primary)
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -1984,6 +2001,13 @@ fun PlayerScreen(
                                                     },
                                             ) { displayedSong ->
                                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    if (!usesCanvasThumbnail && !usesFullscreenThumbnail) {
+                                                        PlayerVisualizerPill(
+                                                            isPlaying = isPlaying && LocalPlayerContentActive.current,
+                                                            contentColor = textBackgroundColor,
+                                                            containerColor = textBackgroundColor.copy(alpha = 0.14f),
+                                                        )
+                                                    }
                                                     Text(
                                                         text = displayedSong?.title ?: stringResource(Res.string.unknown),
                                                         style =

@@ -107,11 +107,13 @@ fun CollectionInfoCard(
     val containerColor =
         when (cardStyle) {
             SurfaceCardStyle.OUTLINED, SurfaceCardStyle.FLAT -> MaterialTheme.colorScheme.surface
+            SurfaceCardStyle.GLASS -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f)
             else -> MaterialTheme.colorScheme.surfaceContainerHigh
         }
     val border =
         when (cardStyle) {
             SurfaceCardStyle.OUTLINED -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+            SurfaceCardStyle.GLASS -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
             SurfaceCardStyle.FLAT -> null
             else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         }

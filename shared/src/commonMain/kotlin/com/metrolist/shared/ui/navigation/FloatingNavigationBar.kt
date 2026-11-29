@@ -11,7 +11,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.NavLabelVisibility
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SurfaceCardStyle
 import com.metrolist.shared.ui.components.focusOutline
 
 val LocalFloatingNavBar = compositionLocalOf { false }
@@ -123,8 +126,19 @@ private fun <T> FloatingNavigationBar(
         Surface(
             modifier = Modifier.wrapContentWidth().height(FloatingBarHeight),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color =
+                if (Settings.shared.surfaceCardStyle == SurfaceCardStyle.GLASS) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
             contentColor = MaterialTheme.colorScheme.onSurface,
+            border =
+                if (Settings.shared.uiEnhancements) {
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f))
+                } else {
+                    null
+                },
             shadowElevation = FloatingBarShadow,
         ) {
             Row(
@@ -200,7 +214,13 @@ private fun <T> FloatingNavigationItem(
                 .height(FloatingItemHeight)
                 .clip(CircleShape)
                 .background(indicator)
-                .focusOutline(CircleShape)
+                .then(
+                    if (selected && Settings.shared.uiEnhancements) {
+                        Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), CircleShape)
+                    } else {
+                        Modifier
+                    },
+                ).focusOutline(CircleShape)
                 .selectable(
                     selected = selected,
                     onClick = onClick,

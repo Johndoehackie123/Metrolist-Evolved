@@ -42,6 +42,7 @@ fun GroupedListItem(
         when {
             isSelected -> MaterialTheme.colorScheme.primaryContainer
             cardStyle == SurfaceCardStyle.OUTLINED || cardStyle == SurfaceCardStyle.FLAT -> Color.Transparent
+            cardStyle == SurfaceCardStyle.GLASS -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f)
             else -> MaterialTheme.colorScheme.surfaceContainer
         }
 
@@ -72,10 +73,22 @@ fun GroupedListItem(
             color = colors.container,
             shadowElevation = if (cardStyle == SurfaceCardStyle.ELEVATED) 2.dp else 0.dp,
             border =
-                if (cardStyle == SurfaceCardStyle.OUTLINED && !isCurrent) {
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                } else {
-                    null
+                when {
+                    isCurrent && Settings.shared.uiEnhancements -> {
+                        BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+                    }
+
+                    cardStyle == SurfaceCardStyle.GLASS -> {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f))
+                    }
+
+                    cardStyle == SurfaceCardStyle.OUTLINED -> {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    }
+
+                    else -> {
+                        null
+                    }
                 },
             content = content,
         )

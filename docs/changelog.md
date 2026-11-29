@@ -1,3 +1,13 @@
+---v14.4.0
+# Metrolist Evolved 14.4.0
+Metrolist Evolved 14.4.0 introduces 16 curated Signature Themes with an interactive Live Preview Gallery, Glassmorphic surfaces and glowing pill borders, an Expressive Home Hero Header with Quick Resume, and four new toggleable Now Playing & Mini-Player visual effects.
+
+## Highlights
+- **16 Signature Themes & Interactive Live Preview Gallery**: Added 8 Named Aesthetic & Developer Themes (*Catppuccin Mocha*, *Nord Frost*, *Cyberpunk Neon*, *Dracula*, *Tokyo Night*, *Rosé Pine*, *Solarized*, *Gruvbox*) and 8 Atmospheric Mood & Nature Themes (*Aurora Borealis*, *Sunset Synthwave*, *Deep Ocean*, *Forest Moss*, *Midnight Violet*, *Sakura Blossom*, *Crimson Velvet*, *Desert Gold*) with Light, Dark, and Pure Black AMOLED palettes plus category filter chips and live mini-UI preview cards in **Settings → Appearance**
+- **Expressive Home Hero Header & Quick Resume**: Added a toggleable Home greeting card featuring time-of-day messaging, a one-tap Quick-Resume pill with animated equalizer bars, and instant **Shuffle**, **Favorites**, and **Library** action chips
+- **Glassmorphic Surfaces & Glowing Active Borders**: Added the **Glassmorphic** surface card style across grouped lists, collection headers, settings rows, and floating navigation, alongside glowing accent borders on active tracks and selected filter pills
+- **Now Playing & Mini-Player Visual Effects**: Added toggleable **Ambient Artwork Glow Halo**, **Vinyl Record Turntable Mode** (smoothly spinning grooved disc on Now Playing & Mini-Player), **Animated Audio Visualizer Badge**, and **Tonal Glass Control Dock** in **Settings → Appearance → Player style**
+
 ---v14.3.1
 # Metrolist Evolved 14.3.1
 Metrolist Evolved 14.3.1 ensures deterministic PKCS#12 v1/v2/v3 APK signing across all release builds and fixes the `FileProvider` system-installer fallback so updates install seamlessly in-place without uninstalling.
