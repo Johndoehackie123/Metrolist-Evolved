@@ -221,7 +221,7 @@ class DiscordLiveLyricsPresenceTest {
     }
 
     @Test
-    fun discordLiveLyricsSettingsRoundTripInPortableExportImport() {
+    fun discordLiveLyricsSettingsRoundTripInBackupExportImport() {
         val source =
             Settings(MapSettings()).apply {
                 discordShowLiveLyrics = true
@@ -230,10 +230,10 @@ class DiscordLiveLyricsPresenceTest {
                 discordLyricSource = DiscordLyricSource.TRANSLATED
                 discordMemberListDisplay = DiscordMemberListDisplay.APP_NAME
             }
-        val exported = source.exportPortableSettings()
+        val exported = source.exportBackupSettings()
 
         val restored = Settings(MapSettings())
-        restored.importPortableSettings(exported, clearExisting = true)
+        restored.importBackupSettings(exported)
 
         assertEquals(true, restored.discordShowLiveLyrics)
         assertEquals(DiscordLyricPrefix.QUOTES, restored.discordLyricPrefix)
