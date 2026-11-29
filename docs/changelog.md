@@ -1,3 +1,13 @@
+---v14.5.0
+# Metrolist Evolved 14.5.0
+Metrolist Evolved 14.5.0 brings live time-synced lyrics to Discord Rich Presence across Android, Desktop, and iOS, complete with server member-list status customization, prefix icon styles, translated/romanized lyric support, smart instrumental fallback, and interactive Rich Presence previews.
+
+## Highlights
+- **Live Synced Lyrics in Discord Rich Presence**: Real-time synced lyric lines now appear on top of your Discord profile card (`details`) with `Artist — Song Title` below (`state`), synced cleanly with Discord's gateway presence rate limits across Android, Desktop, and iOS
+- **Customizable Server Member-List Status (`status_display_type`)**: Choose whether the compact Discord server member-list sidebar displays your **Live lyric / top line**, **Song title**, **Artist / bottom line**, or **App name (Metrolist Evolved)** — complete with a live Member-List badge inside the Rich Presence preview card
+- **Prefix Styling, Next-Line Preview & Translated/Romanized Sources**: Pick from **♪ Musical note**, **❝ Quoted**, **🎤 Microphone**, or **Plain text** lyric prefixes, optionally preview the next upcoming lyric line, and choose **Original**, **Translated**, or **Romanized** lyrics
+- **Smart Song Fallback & Advanced `{lyric}` Tokens**: Automatically falls back to standard **Song Title & Artist** during instrumental intros/interludes, when paused, or when a song only has unsynced/missing lyrics, and adds `{lyric}` and `{next_lyric}` template tokens for Advanced Mode
+
 ---v14.4.0
 # Metrolist Evolved 14.4.0
 Metrolist Evolved 14.4.0 introduces 16 curated Signature Themes with an interactive Live Preview Gallery, Glassmorphic surfaces and glowing pill borders, an Expressive Home Hero Header with Quick Resume, and four new toggleable Now Playing & Mini-Player visual effects.

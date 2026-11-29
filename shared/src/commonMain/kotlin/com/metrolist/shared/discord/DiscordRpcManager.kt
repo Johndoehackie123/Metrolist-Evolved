@@ -397,6 +397,7 @@ object DiscordRpcManager {
                 smallText = activity.smallText,
                 startMs = activity.startTimestamp.takeIf { it > 0 },
                 endMs = activity.endTimestamp?.takeIf { it > 0 },
+                statusDisplayType = activity.statusDisplayType,
                 buttons = buttons,
             )
         val pendingClear = pendingPresence?.activity == null && pendingPresence != null

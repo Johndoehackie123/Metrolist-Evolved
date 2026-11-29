@@ -79,6 +79,7 @@ import com.metrolist.shared.generated.resources.discord_example_artist_name
 import com.metrolist.shared.generated.resources.discord_example_song_title
 import com.metrolist.shared.generated.resources.discord_listen_to_metrolist
 import com.metrolist.shared.generated.resources.discord_logout
+import com.metrolist.shared.generated.resources.discord_member_list_preview_label
 import com.metrolist.shared.generated.resources.discord_position_duration
 import com.metrolist.shared.generated.resources.discord_presence_competing_in
 import com.metrolist.shared.generated.resources.discord_presence_listening_to
@@ -90,6 +91,8 @@ import com.metrolist.shared.generated.resources.discord_token_album_name
 import com.metrolist.shared.generated.resources.discord_token_album_url
 import com.metrolist.shared.generated.resources.discord_token_artist_name
 import com.metrolist.shared.generated.resources.discord_token_artist_url
+import com.metrolist.shared.generated.resources.discord_token_lyric
+import com.metrolist.shared.generated.resources.discord_token_next_lyric
 import com.metrolist.shared.generated.resources.discord_token_song_name
 import com.metrolist.shared.generated.resources.discord_token_song_url
 import com.metrolist.shared.generated.resources.discord_token_video_id
@@ -153,12 +156,16 @@ internal data class DiscordTemplateContext(
     val albumId: String = "",
     val unknownArtist: String = "",
     val unknownAlbum: String = "",
+    val lyric: String = "",
+    val nextLyric: String = "",
 )
 
 internal fun DiscordTemplateContext(
     playback: IntegrationPlaybackState?,
     unknownArtist: String,
     unknownAlbum: String,
+    lyric: String = "",
+    nextLyric: String = "",
 ): DiscordTemplateContext {
     val song = playback?.song
     return DiscordTemplateContext(
@@ -180,11 +187,13 @@ internal fun DiscordTemplateContext(
         albumId = song?.album?.id.orEmpty(),
         unknownArtist = unknownArtist,
         unknownAlbum = unknownAlbum,
+        lyric = lyric.ifEmpty { song?.title.orEmpty() },
+        nextLyric = nextLyric,
     )
 }
 
 private fun DiscordTemplateContext.render(template: String): String =
-    DiscordTemplateRenderer.render(template, title, artist, album, songId, artistId, albumId, unknownAlbum)
+    DiscordTemplateRenderer.render(template, title, artist, album, songId, artistId, albumId, unknownAlbum, lyric, nextLyric)
 
 /** Renders a template the way the presence builder resolves it, including its defaults. */
 internal fun DiscordTemplateContext.renderDiscordTemplate(
@@ -259,6 +268,8 @@ private fun nameTokens(): List<String> =
         stringResource(Res.string.discord_token_song_name),
         stringResource(Res.string.discord_token_artist_name),
         stringResource(Res.string.discord_token_album_name),
+        stringResource(Res.string.discord_token_lyric),
+        stringResource(Res.string.discord_token_next_lyric),
         stringResource(Res.string.discord_token_video_id),
     )
 
@@ -434,6 +445,39 @@ internal fun DiscordPresenceCard(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(stringResource(Res.string.edit), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+            }
+        }
+        val memberListTarget =
+            when (activity.statusDisplayType) {
+                DiscordActivity.STATUS_DISPLAY_DETAILS -> activity.details?.takeIf { it.isNotBlank() } ?: activity.name.orEmpty()
+                DiscordActivity.STATUS_DISPLAY_STATE -> activity.state.takeIf { it.isNotBlank() } ?: activity.name.orEmpty()
+                else -> activity.name.orEmpty()
+            }
+        if (memberListTarget.isNotBlank()) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(Res.string.discord_member_list_preview_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "${activityVerb(activity.activityType)} $memberListTarget",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.singleLineMarquee(),
+                    )
                 }
             }
         }

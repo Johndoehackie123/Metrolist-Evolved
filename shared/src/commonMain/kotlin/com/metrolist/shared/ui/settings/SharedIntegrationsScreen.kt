@@ -55,11 +55,13 @@ import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lastfm.LastFmLoginFailure
 import com.metrolist.shared.api.lastfm.lastFmLoginFailure
 import com.metrolist.shared.api.listenbrainz.ListenBrainz
+import com.metrolist.shared.discord.DiscordActiveLyricSnapshot
 import com.metrolist.shared.discord.DiscordActivity
 import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordErrorInfo
+import com.metrolist.shared.discord.DiscordLyricsTracker
 import com.metrolist.shared.discord.DiscordPlaybackUpdate
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordUser
@@ -71,6 +73,9 @@ import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.scrobble.ScrobbleProvider
 import com.metrolist.shared.scrobble.ScrobbleSessions
+import com.metrolist.shared.settings.DiscordLyricPrefix
+import com.metrolist.shared.settings.DiscordLyricSource
+import com.metrolist.shared.settings.DiscordMemberListDisplay
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.components.AlertDialog
@@ -267,13 +272,51 @@ private fun buildIntegrationsRegistry(
             SettingsChoice("3", stringResource(Res.string.discord_activity_watching)),
             SettingsChoice("5", stringResource(Res.string.discord_activity_competing)),
         )
+    val lyricPrefixChoices =
+        listOf(
+            SettingsChoice(DiscordLyricPrefix.NOTE.name, stringResource(Res.string.discord_lyric_prefix_note)),
+            SettingsChoice(DiscordLyricPrefix.QUOTES.name, stringResource(Res.string.discord_lyric_prefix_quotes)),
+            SettingsChoice(DiscordLyricPrefix.MICROPHONE.name, stringResource(Res.string.discord_lyric_prefix_microphone)),
+            SettingsChoice(DiscordLyricPrefix.PLAIN.name, stringResource(Res.string.discord_lyric_prefix_plain)),
+        )
+    val lyricSourceChoices =
+        listOf(
+            SettingsChoice(DiscordLyricSource.ORIGINAL.name, stringResource(Res.string.discord_lyric_source_original)),
+            SettingsChoice(DiscordLyricSource.TRANSLATED.name, stringResource(Res.string.discord_lyric_source_translated)),
+            SettingsChoice(DiscordLyricSource.ROMANIZED.name, stringResource(Res.string.discord_lyric_source_romanized)),
+        )
+    val memberListChoices =
+        listOf(
+            SettingsChoice(
+                DiscordMemberListDisplay.LYRIC_OR_DETAILS.name,
+                stringResource(Res.string.discord_member_list_lyric_or_details),
+            ),
+            SettingsChoice(DiscordMemberListDisplay.SONG_TITLE.name, stringResource(Res.string.discord_member_list_song_title)),
+            SettingsChoice(DiscordMemberListDisplay.ARTIST_OR_STATE.name, stringResource(Res.string.discord_member_list_artist_or_state)),
+            SettingsChoice(DiscordMemberListDisplay.APP_NAME.name, stringResource(Res.string.discord_member_list_app_name)),
+        )
+    val exampleLyricLine = stringResource(Res.string.discord_example_lyric_line)
+    val exampleNextLyricLine = stringResource(Res.string.discord_example_next_lyric_line)
     val presenceStrings = rememberDiscordPresenceStrings()
     var discordEditMode by remember { mutableStateOf(false) }
     var discordEditTarget by remember { mutableStateOf<DiscordEditTarget?>(null) }
     var confirmDiscordLogout by remember { mutableStateOf(false) }
+    val hasRealPlayback = host.playback?.isPlaying == true
     val discordPreviewPlayback = host.playback?.takeIf { it.isPlaying } ?: discordExamplePlayback()
+    val previewFormattedLyric =
+        if (settings.discordShowLiveLyrics) {
+            DiscordLyricsTracker.formatLyricLine(exampleLyricLine, settings.discordLyricPrefix)
+        } else {
+            ""
+        }
     val discordTemplateContext =
-        DiscordTemplateContext(discordPreviewPlayback, presenceStrings.unknownArtist, presenceStrings.unknownAlbum)
+        DiscordTemplateContext(
+            playback = discordPreviewPlayback,
+            unknownArtist = presenceStrings.unknownArtist,
+            unknownAlbum = presenceStrings.unknownAlbum,
+            lyric = previewFormattedLyric,
+            nextLyric = if (settings.discordShowLiveLyrics) exampleNextLyricLine else "",
+        )
 
     fun notifyDiscordChanged() {
         DiscordRpcManager.notifySettingsChanged()
@@ -347,28 +390,39 @@ private fun buildIntegrationsRegistry(
         ) {
             if (settings.enableDiscordIntegration) {
                 custom("discordPreview", stringResource(Res.string.discord_rich_presence)) {
+                    val lyricsRevision by DiscordLyricsTracker.revision.collectAsState()
                     val position =
                         host.playbackPosition?.takeIf { host.playback?.isPlaying == true }?.let { source ->
                             remember(source) { source.wholeSecondPosition() }.collectAsState(source.value).value
                         } ?: discordPreviewPlayback.positionMs
                     val previewPlayback = discordPreviewPlayback.copy(positionMs = position)
-                    DiscordPresenceCard(
-                        activity =
-                            buildDiscordActivity(
-                                previewPlayback,
-                                settings,
-                                unknownArtist = presenceStrings.unknownArtist,
-                                unknownAlbum = presenceStrings.unknownAlbum,
-                                button1Default = presenceStrings.button1Default,
-                                button2Default = presenceStrings.button2Default,
-                            ),
-                        playback = previewPlayback,
-                        enabled = discordSettingsEnabled,
-                        editMode = discordEditMode,
-                        onToggleEditMode = { discordEditMode = it },
-                        onOpenUrl = host.onOpenUrl,
-                        onEditField = { target -> discordEditTarget = target },
-                    )
+                    val fallbackSampleLyric =
+                        if (!hasRealPlayback && settings.discordShowLiveLyrics) {
+                            DiscordActiveLyricSnapshot(exampleLyricLine, exampleNextLyricLine)
+                        } else {
+                            null
+                        }
+                    // Keep lyricsRevision read in Compose scope so preview recomposes when background lyrics finish loading.
+                    if (lyricsRevision >= 0L) {
+                        DiscordPresenceCard(
+                            activity =
+                                buildDiscordActivity(
+                                    previewPlayback,
+                                    settings,
+                                    unknownArtist = presenceStrings.unknownArtist,
+                                    unknownAlbum = presenceStrings.unknownAlbum,
+                                    button1Default = presenceStrings.button1Default,
+                                    button2Default = presenceStrings.button2Default,
+                                    fallbackLyric = fallbackSampleLyric,
+                                ),
+                            playback = previewPlayback,
+                            enabled = discordSettingsEnabled,
+                            editMode = discordEditMode,
+                            onToggleEditMode = { discordEditMode = it },
+                            onOpenUrl = host.onOpenUrl,
+                            onEditField = { target -> discordEditTarget = target },
+                        )
+                    }
                 }
             }
             action(
@@ -378,6 +432,61 @@ private fun buildIntegrationsRegistry(
                 enabled = discordLoggedIn && settings.enableDiscordIntegration && host.playback != null,
             ) {
                 refreshDiscordPresence(host, presenceStrings)
+            }
+        }
+        group("discordLiveLyrics", stringResource(Res.string.discord_live_lyrics_group), enabled = discordSettingsEnabled) {
+            switch(
+                id = "discordShowLiveLyrics",
+                title = stringResource(Res.string.discord_show_live_lyrics),
+                description = stringResource(Res.string.discord_show_live_lyrics_description),
+                checked = settings.discordShowLiveLyrics,
+            ) {
+                settings.discordShowLiveLyrics = it
+                notifyDiscordChanged()
+            }
+            choice(
+                id = "discordMemberListDisplay",
+                title = stringResource(Res.string.discord_member_list_display),
+                description = stringResource(Res.string.discord_member_list_display_description),
+                valueLabel = memberListChoices.firstOrNull { it.id == settings.discordMemberListDisplay.name }?.label,
+                choices = memberListChoices,
+                selectedChoiceId = settings.discordMemberListDisplay.name,
+            ) {
+                settings.discordMemberListDisplay = DiscordMemberListDisplay.valueOf(it)
+                notifyDiscordChanged()
+            }
+            if (settings.discordShowLiveLyrics || showAllDiscordSettings) {
+                choice(
+                    id = "discordLyricPrefix",
+                    title = stringResource(Res.string.discord_lyric_prefix),
+                    description = stringResource(Res.string.discord_lyric_prefix_description),
+                    valueLabel = lyricPrefixChoices.firstOrNull { it.id == settings.discordLyricPrefix.name }?.label,
+                    choices = lyricPrefixChoices,
+                    selectedChoiceId = settings.discordLyricPrefix.name,
+                ) {
+                    settings.discordLyricPrefix = DiscordLyricPrefix.valueOf(it)
+                    notifyDiscordChanged()
+                }
+                switch(
+                    id = "discordShowNextLyricLine",
+                    title = stringResource(Res.string.discord_show_next_lyric_line),
+                    description = stringResource(Res.string.discord_show_next_lyric_line_description),
+                    checked = settings.discordShowNextLyricLine,
+                ) {
+                    settings.discordShowNextLyricLine = it
+                    notifyDiscordChanged()
+                }
+                choice(
+                    id = "discordLyricSource",
+                    title = stringResource(Res.string.discord_lyric_source),
+                    description = stringResource(Res.string.discord_lyric_source_description),
+                    valueLabel = lyricSourceChoices.firstOrNull { it.id == settings.discordLyricSource.name }?.label,
+                    choices = lyricSourceChoices,
+                    selectedChoiceId = settings.discordLyricSource.name,
+                ) {
+                    settings.discordLyricSource = DiscordLyricSource.valueOf(it)
+                    notifyDiscordChanged()
+                }
             }
         }
         group("discordAdvanced", stringResource(Res.string.advanced), enabled = discordSettingsEnabled) {
@@ -792,11 +901,20 @@ internal fun buildDiscordActivity(
     button1Default: String,
     button2Default: String,
     now: Long = MetrolistClock.nowMs(),
+    fallbackLyric: DiscordActiveLyricSnapshot? = null,
 ): DiscordActivity {
     val song = playback.song
     val artist = song.artists.joinToString { it.name }.ifBlank { unknownArtist }
     val duration = playback.durationMs.takeIf { it > 0 } ?: song.duration?.times(1000L).orEmptyDuration()
     val timestamps = discordPlaybackTimestamps(now, playback.positionMs, duration, playback.playbackSpeed, playback.isPlaying)
+    val activeLyric =
+        DiscordLyricsTracker.resolveActiveLyric(
+            songId = song.id,
+            positionMs = playback.positionMs,
+            isPlaying = playback.isPlaying,
+            source = settings.discordLyricSource,
+            globalOffsetMs = settings.globalLyricsOffsetMs,
+        ) ?: fallbackLyric
     return DiscordActivityBuilder.build(
         song = song,
         artistName = artist,
@@ -825,6 +943,11 @@ internal fun buildDiscordActivity(
         basicBtn1Label = button1Default,
         basicBtn2Label = button2Default,
         unknownAlbum = unknownAlbum,
+        showLiveLyrics = settings.discordShowLiveLyrics,
+        activeLyric = activeLyric,
+        lyricPrefix = settings.discordLyricPrefix,
+        showNextLyricLine = settings.discordShowNextLyricLine,
+        memberListDisplay = settings.discordMemberListDisplay,
     )
 }
 

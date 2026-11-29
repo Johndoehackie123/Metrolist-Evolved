@@ -5854,4 +5854,32 @@
     <string name="player_visualizer_badge_description">Display animated equalizer bars on Now Playing, Mini-Player, and Home Quick Resume</string>
     <string name="player_glass_control_dock">Tonal glass control dock</string>
     <string name="player_glass_control_dock_description">Wrap bottom Now Playing actions in a translucent glassmorphic pill container</string>
+
+    <string name="discord_live_lyrics_group">Live synced lyrics</string>
+    <string name="discord_show_live_lyrics">Show live synced lyrics in status</string>
+    <string name="discord_show_live_lyrics_description">Publish the active synced lyric line on top and keep Artist — Song Title below (ToS-safe via Rich Presence; smart fallback when paused, instrumental, or unsynced)</string>
+    <string name="discord_lyric_prefix">Lyric line prefix style</string>
+    <string name="discord_lyric_prefix_description">Choose how each live lyric line is decorated on your Discord card and member list</string>
+    <string name="discord_lyric_prefix_note">Music note (♪ Lyric)</string>
+    <string name="discord_lyric_prefix_quotes">Quotes (❝ Lyric ❞)</string>
+    <string name="discord_lyric_prefix_microphone">Microphone (🎤 Lyric)</string>
+    <string name="discord_lyric_prefix_plain">Plain text</string>
+    <string name="discord_show_next_lyric_line">Append upcoming lyric line</string>
+    <string name="discord_show_next_lyric_line_description">Include a preview of the next lyric line after the current sung line</string>
+    <string name="discord_lyric_source">Preferred lyric text</string>
+    <string name="discord_lyric_source_description">Use original lyrics or prefer translated or romanized lines when available</string>
+    <string name="discord_lyric_source_original">Original lyrics</string>
+    <string name="discord_lyric_source_translated">Prefer translated</string>
+    <string name="discord_lyric_source_romanized">Prefer romanized</string>
+    <string name="discord_member_list_display">Discord server member-list text</string>
+    <string name="discord_member_list_display_description">Control what appears next to your username in server member sidebars</string>
+    <string name="discord_member_list_lyric_or_details">Live lyric / top line</string>
+    <string name="discord_member_list_song_title">Song title</string>
+    <string name="discord_member_list_artist_or_state">Artist / second line</string>
+    <string name="discord_member_list_app_name">App name (Metrolist Evolved)</string>
+    <string name="discord_member_list_preview_label">Member list:</string>
+    <string name="discord_example_lyric_line">Never gonna give you up</string>
+    <string name="discord_example_next_lyric_line">Never gonna let you down</string>
+    <string name="discord_token_lyric" translatable="false">{lyric}</string>
+    <string name="discord_token_next_lyric" translatable="false">{next_lyric}</string>
 </resources>

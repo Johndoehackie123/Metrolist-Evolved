@@ -67,6 +67,7 @@ data class ActivityPayload(
     @SerialName("invite_cover_image") val inviteCoverImage: String? = null,
     @SerialName("start_ms") val startMs: Long? = null,
     @SerialName("end_ms") val endMs: Long? = null,
+    @SerialName("status_display_type") val statusDisplayType: Int? = null,
     val buttons: List<Pair<String, String>> = emptyList(),
 )
 
@@ -96,6 +97,7 @@ object DiscordPresence {
         inviteCoverImage: String? = null,
         startMs: Long? = null,
         endMs: Long? = null,
+        statusDisplayType: Int? = null,
         buttons: List<Pair<String, String>> = emptyList(),
     ): ActivityPayload =
         ActivityPayload(
@@ -114,6 +116,7 @@ object DiscordPresence {
             inviteCoverImage = inviteCoverImage,
             startMs = startMs,
             endMs = endMs,
+            statusDisplayType = statusDisplayType,
             buttons = buttons,
         )
 
@@ -161,6 +164,7 @@ object DiscordPresence {
             put("name", activity.name.truncateDiscordField(MAX_ACTIVITY_TEXT_CODE_UNITS))
             put("type", activity.type)
             activity.applicationId?.let { put("application_id", it) }
+            activity.statusDisplayType?.takeIf { it in 0..2 }?.let { put("status_display_type", it) }
             put("created_at", MetrolistClock.nowMs())
             activity.details?.let { put("details", it.truncateDiscordField(MAX_ACTIVITY_TEXT_CODE_UNITS)) }
             activity.state?.let { put("state", it.truncateDiscordField(MAX_ACTIVITY_TEXT_CODE_UNITS)) }
