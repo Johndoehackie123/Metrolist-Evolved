@@ -84,12 +84,15 @@ import com.metrolist.shared.settings.ExpressiveMiniPlayerButton
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.expressiveMiniPlayerButtons
+import com.metrolist.shared.ui.components.AudioVisualizerBars
 import com.metrolist.shared.ui.components.PlayerSheetSurface
+import com.metrolist.shared.ui.components.VinylDiscOverlay
 import com.metrolist.shared.ui.components.WavyCircularProgressIndicator
 import com.metrolist.shared.ui.components.currentSongArtworkShape
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberArtworkShapeRotation
 import com.metrolist.shared.ui.components.rememberTrackMarquee
+import com.metrolist.shared.ui.components.rememberVinylRotation
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -138,7 +141,16 @@ fun ExpressiveMiniPlayer(
     val scheme = MaterialTheme.colorScheme
     val containerColor = scheme.primaryContainer
     val onContainer = scheme.onPrimaryContainer
-    val artworkShape = if (settings.expressiveMiniPlayerCookieArtwork) currentSongArtworkShape() else CircleShape
+    val useVinyl = settings.playerVinylArtwork && settings.uiEnhancements
+    val vinylSpin by rememberVinylRotation(isPlaying = active && isPlaying)
+    val artworkShape =
+        if (useVinyl) {
+            CircleShape
+        } else if (settings.expressiveMiniPlayerCookieArtwork) {
+            currentSongArtworkShape()
+        } else {
+            CircleShape
+        }
     val marquee = rememberTrackMarquee(song.id, active, 3_000L)
     val layoutDirection = LocalLayoutDirection.current
     val scope = rememberCoroutineScope()
@@ -229,7 +241,7 @@ fun ExpressiveMiniPlayer(
                         modifier =
                             Modifier
                                 .size(artworkSize)
-                                .graphicsLayer { rotationZ = artworkShapeRotation }
+                                .graphicsLayer { rotationZ = if (useVinyl) 0f else artworkShapeRotation }
                                 .clip(artworkShape)
                                 .then(
                                     if (settings.expressiveMiniPlayerArtworkPlayback) {
@@ -251,7 +263,9 @@ fun ExpressiveMiniPlayer(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .graphicsLayer { rotationZ = -artworkShapeRotation },
+                                    .graphicsLayer {
+                                        rotationZ = if (useVinyl) vinylSpin else -artworkShapeRotation
+                                    },
                         ) {
                             AsyncImage(
                                 url = song.previewThumbnailUrl,
@@ -259,6 +273,9 @@ fun ExpressiveMiniPlayer(
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,
                             )
+                            if (useVinyl) {
+                                VinylDiscOverlay(accentColor = scheme.primary)
+                            }
                             // Darkens the artwork only behind the white loading indicator.
                             if (showProgress && isLoading && active) {
                                 Box(
@@ -288,20 +305,34 @@ fun ExpressiveMiniPlayer(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    Text(
-                        text = song.title,
-                        style =
-                            MaterialTheme.typography.titleSmall.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = (-0.2).sp,
-                            ),
-                        color = onContainer,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = marquee,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (settings.playerVisualizerBadge && settings.uiEnhancements && active) {
+                            AudioVisualizerBars(
+                                isPlaying = isPlaying && !isLoading,
+                                color = scheme.primary,
+                                barCount = 3,
+                                barWidth = 2.5.dp,
+                                maxHeight = 12.dp,
+                            )
+                        }
+                        Text(
+                            text = song.title,
+                            style =
+                                MaterialTheme.typography.titleSmall.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = (-0.2).sp,
+                                ),
+                            color = onContainer,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).then(marquee),
+                        )
+                    }
                     Text(
                         text = song.artists.joinToString { it.displayName },
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, letterSpacing = 0.sp),

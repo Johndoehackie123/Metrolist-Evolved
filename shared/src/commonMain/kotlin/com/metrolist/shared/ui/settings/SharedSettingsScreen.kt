@@ -989,6 +989,7 @@ private fun SettingsAppOverviewCard(
     val borderStroke =
         when (cardStyle) {
             SurfaceCardStyle.OUTLINED -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+            SurfaceCardStyle.GLASS -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.32f))
             SurfaceCardStyle.FLAT -> null
             else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         }
@@ -1146,6 +1147,11 @@ internal fun SettingsNavigationRow(
                 if (pressed) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
             }
 
+            cardStyle == SurfaceCardStyle.GLASS -> {
+                (if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .copy(alpha = if (pressed) 0.78f else 0.58f)
+            }
+
             pressed -> {
                 MaterialTheme.colorScheme.surfaceContainerHighest
             }
@@ -1159,6 +1165,7 @@ internal fun SettingsNavigationRow(
     val rowBorder =
         when (cardStyle) {
             SurfaceCardStyle.OUTLINED -> Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), shape)
+            SurfaceCardStyle.GLASS -> Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.26f), shape)
             SurfaceCardStyle.FLAT -> Modifier
             else -> Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f), shape)
         }

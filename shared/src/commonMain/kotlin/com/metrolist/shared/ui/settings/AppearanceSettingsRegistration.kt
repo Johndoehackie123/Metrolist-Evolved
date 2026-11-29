@@ -35,6 +35,7 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SignatureTheme
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.SurfaceCardStyle
 import com.metrolist.shared.settings.ThemeContrastLevel
@@ -107,6 +108,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
     val cardStyleChoices =
         listOf(
             SettingsChoice(SurfaceCardStyle.EXPRESSIVE.name, stringResource(Res.string.card_style_expressive)),
+            SettingsChoice(SurfaceCardStyle.GLASS.name, stringResource(Res.string.card_style_glass)),
             SettingsChoice(SurfaceCardStyle.TONAL.name, stringResource(Res.string.card_style_tonal)),
             SettingsChoice(SurfaceCardStyle.OUTLINED.name, stringResource(Res.string.card_style_outlined)),
             SettingsChoice(SurfaceCardStyle.ELEVATED.name, stringResource(Res.string.card_style_elevated)),
@@ -189,6 +191,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     checked = settings.autoPureBlack,
                 ) { settings.autoPureBlack = it }
             }
+            custom(
+                id = "signatureThemeGallery",
+                title = stringResource(Res.string.signature_theme_gallery_title),
+                description = stringResource(Res.string.signature_theme_gallery_description),
+            ) { onChanged ->
+                SignatureThemeGallerySetting(onChanged)
+            }
+            val signatureOverride = settings.signatureTheme != SignatureTheme.DYNAMIC
             val appIconChoices = host.hostChoices[SettingsHostChoice.APP_ICON].orEmpty()
             if (appIconChoices.isNotEmpty()) {
                 val selectedIconLabel = appIconChoices.firstOrNull { it.id == settings.appIcon }?.label
@@ -215,7 +225,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 title = stringResource(Res.string.material_you),
                 description = stringResource(Res.string.material_you_description),
                 checked = settings.materialYouEnabled,
-                enabled = !matugenActive,
+                enabled = !matugenActive && !signatureOverride,
             ) { settings.materialYouEnabled = it }
             switch(
                 id = "uiEnhancements",
@@ -223,7 +233,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 description = stringResource(Res.string.ui_enhancements_description),
                 checked = settings.uiEnhancements,
             ) { settings.uiEnhancements = it }
-            if (!settings.materialYouEnabled && !matugenActive) {
+            if (!settings.materialYouEnabled && !matugenActive && !signatureOverride) {
                 custom(
                     id = "themeColor",
                     title = stringResource(Res.string.settings_theme_color),
@@ -245,7 +255,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 title = stringResource(Res.string.song_artwork_colors),
                 description = stringResource(Res.string.song_artwork_colors_description),
                 checked = settings.dynamicTheme,
-                enabled = settings.materialYouEnabled && !matugenActive,
+                enabled = settings.materialYouEnabled && !matugenActive && !signatureOverride,
             ) { settings.dynamicTheme = it }
             choice(
                 id = "paletteStyle",
@@ -254,7 +264,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 choices = paletteChoices,
                 selectedChoiceId = settings.themePaletteStyle.name,
                 description = stringResource(Res.string.settings_palette_style_summary),
-                enabled = !matugenActive,
+                enabled = !matugenActive && !signatureOverride,
             ) { settings.themePaletteStyle = ThemePaletteStyle.valueOf(it) }
             choice(
                 id = "contrastLevel",
@@ -316,6 +326,13 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 checked = settings.spinningNowPlayingArtwork,
                 enabled = settings.uiEnhancements,
             ) { settings.spinningNowPlayingArtwork = it }
+            switch(
+                id = "showHomeHeroHeader",
+                title = stringResource(Res.string.show_home_hero_header),
+                description = stringResource(Res.string.show_home_hero_header_description),
+                checked = settings.showHomeHeroHeader,
+                enabled = settings.uiEnhancements,
+            ) { settings.showHomeHeroHeader = it }
             choice(
                 id = "gridItemSize",
                 title = stringResource(Res.string.grid_item_size),
@@ -914,6 +931,36 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     selectedChoiceId = selectedBackground.name,
                 ) { settings.playerBackgroundStyle = PlayerBackgroundStyle.valueOf(it) }
             }
+            group("visualEffects", stringResource(Res.string.player_visual_enhancements_group)) {
+                switch(
+                    id = "playerAmbientGlow",
+                    title = stringResource(Res.string.player_ambient_glow),
+                    description = stringResource(Res.string.player_ambient_glow_description),
+                    checked = settings.playerAmbientGlow,
+                    enabled = settings.uiEnhancements,
+                ) { settings.playerAmbientGlow = it }
+                switch(
+                    id = "playerVinylArtwork",
+                    title = stringResource(Res.string.player_vinyl_artwork),
+                    description = stringResource(Res.string.player_vinyl_artwork_description),
+                    checked = settings.playerVinylArtwork,
+                    enabled = settings.uiEnhancements,
+                ) { settings.playerVinylArtwork = it }
+                switch(
+                    id = "playerVisualizerBadge",
+                    title = stringResource(Res.string.player_visualizer_badge),
+                    description = stringResource(Res.string.player_visualizer_badge_description),
+                    checked = settings.playerVisualizerBadge,
+                    enabled = settings.uiEnhancements,
+                ) { settings.playerVisualizerBadge = it }
+                switch(
+                    id = "playerGlassControlDock",
+                    title = stringResource(Res.string.player_glass_control_dock),
+                    description = stringResource(Res.string.player_glass_control_dock_description),
+                    checked = settings.playerGlassControlDock,
+                    enabled = settings.uiEnhancements,
+                ) { settings.playerGlassControlDock = it }
+            }
             group("progress", stringResource(Res.string.progress_bar)) {
                 choice(
                     id = "sliderStyle",
@@ -1126,9 +1173,24 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             if (settings.miniPlayerType == MiniPlayerType.EXPRESSIVE) {
                 group("expressiveControls", stringResource(Res.string.menu_controls)) {
                     switch(
+                        id = "miniPlayerVinylArtwork",
+                        title = stringResource(Res.string.player_vinyl_artwork),
+                        description = stringResource(Res.string.player_vinyl_artwork_description),
+                        checked = settings.playerVinylArtwork,
+                        enabled = settings.uiEnhancements,
+                    ) { settings.playerVinylArtwork = it }
+                    switch(
+                        id = "miniPlayerVisualizerBadge",
+                        title = stringResource(Res.string.player_visualizer_badge),
+                        description = stringResource(Res.string.player_visualizer_badge_description),
+                        checked = settings.playerVisualizerBadge,
+                        enabled = settings.uiEnhancements,
+                    ) { settings.playerVisualizerBadge = it }
+                    switch(
                         id = "expressiveMiniPlayerCookieArtwork",
                         title = stringResource(Res.string.mini_player_cookie_artwork),
                         checked = settings.expressiveMiniPlayerCookieArtwork,
+                        enabled = !settings.playerVinylArtwork,
                     ) { settings.expressiveMiniPlayerCookieArtwork = it }
                     if (settings.expressiveMiniPlayerCookieArtwork) {
                         switch(

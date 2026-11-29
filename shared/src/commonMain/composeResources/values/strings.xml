@@ -5792,4 +5792,66 @@
     <string name="reset_appearance_title">Reset appearance to defaults</string>
     <string name="reset_appearance_description">Restore default Material 3 Expressive colors, shapes, cards, icons, and motion</string>
     <string name="reset_appearance_confirm">Reset all theme, shape, card, icon, and motion customizations back to Metrolist Evolved defaults?</string>
+
+    <string name="card_style_glass">Glassmorphic</string>
+
+    <string name="signature_theme_gallery_title">Signature theme gallery</string>
+    <string name="signature_theme_gallery_description">Choose Material Dynamic colors or hand-crafted aesthetic &amp; atmospheric palettes with live previews</string>
+    <string name="signature_theme_category_all">All</string>
+    <string name="signature_theme_category_aesthetic">Aesthetic &amp; Dev</string>
+    <string name="signature_theme_category_atmospheric">Atmospheric &amp; Mood</string>
+    <string name="signature_theme_dynamic">Material Dynamic</string>
+    <string name="signature_theme_dynamic_subtitle">Wallpaper, artwork &amp; custom seed</string>
+    <string name="signature_theme_catppuccin_mocha">Catppuccin Mocha</string>
+    <string name="signature_theme_catppuccin_mocha_subtitle">Cozy pastel lavender &amp; mocha</string>
+    <string name="signature_theme_nord_frost">Nord Frost</string>
+    <string name="signature_theme_nord_frost_subtitle">Crisp arctic slate &amp; glacial blue</string>
+    <string name="signature_theme_cyberpunk_neon">Cyberpunk Neon</string>
+    <string name="signature_theme_cyberpunk_neon_subtitle">Electric magenta, cyan &amp; midnight</string>
+    <string name="signature_theme_dracula">Dracula</string>
+    <string name="signature_theme_dracula_subtitle">Vampiric orchid purple &amp; pink</string>
+    <string name="signature_theme_tokyo_night">Tokyo Night</string>
+    <string name="signature_theme_tokyo_night_subtitle">Neon indigo skyline &amp; violet</string>
+    <string name="signature_theme_rose_pine">Rosé Pine</string>
+    <string name="signature_theme_rose_pine_subtitle">Soho pine, blush rose &amp; iris</string>
+    <string name="signature_theme_solarized">Solarized</string>
+    <string name="signature_theme_solarized_subtitle">Precision teal, cyan &amp; deep slate</string>
+    <string name="signature_theme_gruvbox">Gruvbox</string>
+    <string name="signature_theme_gruvbox_subtitle">Warm retro amber, olive &amp; espresso</string>
+    <string name="signature_theme_aurora_borealis">Aurora Borealis</string>
+    <string name="signature_theme_aurora_borealis_subtitle">Luminous emerald &amp; northern sky</string>
+    <string name="signature_theme_sunset_synthwave">Sunset Synthwave</string>
+    <string name="signature_theme_sunset_synthwave_subtitle">Retrowave coral, violet &amp; gold</string>
+    <string name="signature_theme_deep_ocean">Deep Ocean</string>
+    <string name="signature_theme_deep_ocean_subtitle">Bioluminescent aqua &amp; abyssal navy</string>
+    <string name="signature_theme_forest_moss">Forest Moss</string>
+    <string name="signature_theme_forest_moss_subtitle">Lush woodland sage &amp; fern green</string>
+    <string name="signature_theme_midnight_violet">Midnight Violet</string>
+    <string name="signature_theme_midnight_violet_subtitle">Velvet amethyst &amp; starlight</string>
+    <string name="signature_theme_sakura_blossom">Sakura Blossom</string>
+    <string name="signature_theme_sakura_blossom_subtitle">Soft cherry petal pink &amp; plum</string>
+    <string name="signature_theme_crimson_velvet">Crimson Velvet</string>
+    <string name="signature_theme_crimson_velvet_subtitle">Rich ruby red &amp; warm gold</string>
+    <string name="signature_theme_desert_gold">Desert Gold</string>
+    <string name="signature_theme_desert_gold_subtitle">Sunlit dune gold &amp; terracotta</string>
+
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="home_greeting_night">Late night vibes</string>
+    <string name="home_greeting_subtitle">Jump back into your soundtrack or start a fresh mix</string>
+    <string name="home_quick_resume">Quick resume</string>
+
+    <string name="show_home_hero_header">Expressive Home hero header</string>
+    <string name="show_home_hero_header_description">Show a time-of-day greeting, quick-resume pill, and one-tap Shuffle, Favorites, and Library chips at the top of Home</string>
+
+    <string name="player_visual_enhancements_group">Evolved visual effects</string>
+    <string name="player_ambient_glow">Ambient artwork glow halo</string>
+    <string name="player_ambient_glow_description">Cast a soft radial color halo behind the Now Playing album cover</string>
+    <string name="player_vinyl_artwork">Vinyl record turntable mode</string>
+    <string name="player_vinyl_artwork_description">Transform Now Playing and Mini-Player artwork into a smoothly spinning vinyl record with concentric grooves</string>
+    <string name="player_visualizer_badge">Animated audio visualizer badge</string>
+    <string name="player_visualizer_badge_description">Display animated equalizer bars on Now Playing, Mini-Player, and Home Quick Resume</string>
+    <string name="player_glass_control_dock">Tonal glass control dock</string>
+    <string name="player_glass_control_dock_description">Wrap bottom Now Playing actions in a translucent glassmorphic pill container</string>
 </resources>

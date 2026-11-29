@@ -12,6 +12,12 @@ import com.metrolist.shared.constants.DownloadedCollectionSortKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
 import com.metrolist.shared.constants.LoudnessLevelKey
+import com.metrolist.shared.constants.PlayerAmbientGlowKey
+import com.metrolist.shared.constants.PlayerGlassControlDockKey
+import com.metrolist.shared.constants.PlayerVinylArtworkKey
+import com.metrolist.shared.constants.PlayerVisualizerBadgeKey
+import com.metrolist.shared.constants.ShowHomeHeroHeaderKey
+import com.metrolist.shared.constants.SignatureThemeKey
 import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.constants.YouTubeCanvasQualityKey
 import com.metrolist.shared.model.CollectionSort
@@ -160,6 +166,16 @@ private val enumTypes =
         "playerThumbnailStyle" to PlayerThumbnailStyle.entries.map { it.name },
         "playerBackgroundStyle" to PlayerBackgroundStyle.entries.map { it.name },
         "themePaletteStyle" to ThemePaletteStyle.entries.map { it.name },
+        SignatureThemeKey to SignatureTheme.entries.map { it.name },
+        "surfaceCardStyle" to SurfaceCardStyle.entries.map { it.name },
+        "cornerStyle" to CornerStyle.entries.map { it.name },
+        "artistArtworkStyle" to ArtistArtworkStyle.entries.map { it.name },
+        "currentSongHighlightStyle" to CurrentSongHighlightStyle.entries.map { it.name },
+        "iconStyle" to IconStyle.entries.map { it.name },
+        "motionStyle" to MotionStyle.entries.map { it.name },
+        "navLabelVisibility" to NavLabelVisibility.entries.map { it.name },
+        "themeContrastLevel" to ThemeContrastLevel.entries.map { it.name },
+        "gridItemSize" to GridItemSize.entries.map { it.name },
         "libraryViewType" to LibraryViewType.entries.map { it.name },
         "libraryFilter" to LibraryFilterType.entries.map { it.name },
         "libraryContentSort" to LibraryContentSort.entries.map { it.name },
@@ -191,6 +207,15 @@ private val booleanKeys =
         "materialYouEnabled",
         "dynamicTheme",
         "animatedGradient",
+        "uiEnhancements",
+        "floatingNavigationBar",
+        "floatingTopBar",
+        "spinningNowPlayingArtwork",
+        ShowHomeHeroHeaderKey,
+        PlayerAmbientGlowKey,
+        PlayerVinylArtworkKey,
+        PlayerVisualizerBadgeKey,
+        PlayerGlassControlDockKey,
         "enableHapticFeedback",
         "showMiniplayer",
         "miniplayerFocusMode",

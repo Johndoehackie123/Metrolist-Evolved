@@ -225,9 +225,30 @@ enum class CornerStyle {
 enum class SurfaceCardStyle {
     EXPRESSIVE,
     TONAL,
+    GLASS,
     OUTLINED,
     ELEVATED,
     FLAT,
+}
+
+enum class SignatureTheme {
+    DYNAMIC,
+    CATPPUCCIN_MOCHA,
+    NORD_FROST,
+    CYBERPUNK_NEON,
+    TOKYO_NIGHT,
+    DRACULA,
+    ROSE_PINE,
+    GRUVBOX_WARM,
+    SOLARIZED_OCEAN,
+    AURORA_BOREALIS,
+    SUNSET_SYNTHWAVE,
+    SAKURA_BLOSSOM,
+    DEEP_OCEAN,
+    FOREST_MOSS,
+    MIDNIGHT_VIOLET,
+    CRIMSON_VELVET,
+    DESERT_GOLD,
 }
 
 enum class IconStyle {

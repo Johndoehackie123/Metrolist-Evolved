@@ -98,6 +98,7 @@ import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
+import com.metrolist.shared.ui.components.ExpressiveHomeHeroCard
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
@@ -340,6 +341,24 @@ fun HomeScreen(
                     }
 
                     else -> {
+                        if (!isTv) {
+                            item(key = "expressive_home_hero") {
+                                ExpressiveHomeHeroCard(
+                                    currentSong = currentSong.value,
+                                    isPlaying = isPlaying.value,
+                                    onTogglePlay =
+                                        if (playerConnection != null) {
+                                            { playerConnection.togglePlayPause() }
+                                        } else {
+                                            null
+                                        },
+                                    onOpenPlayer = null,
+                                    onShuffleClick = ::shuffleHomeContent,
+                                    onFavoritesClick = { onNavigateToPlaylist("liked", null) },
+                                    onLibraryClick = { onNavigateToLibrary(null) },
+                                )
+                            }
+                        }
                         item {
                             ChipShelf(
                                 options = uiState.chips,

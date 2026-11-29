@@ -48,6 +48,24 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
 -->
 
 <div align="center">
+<h1>What's New in Metrolist Evolved</h1>
+</div>
+
+Metrolist Evolved builds on Metrolist's multi-platform Material 3 Expressive foundation with signature color themes, glassmorphic surfaces, expressive Home quick-actions, and customizable Now Playing visual effects:
+
+- **16 Curated Signature Themes + Live Preview Gallery**: Choose **Material Dynamic** (wallpaper/song-artwork colors) or pick from **8 Named Aesthetic & Developer Themes** (*Catppuccin Mocha*, *Nord Frost*, *Cyberpunk Neon*, *Dracula*, *Tokyo Night*, *Rosé Pine*, *Solarized*, *Gruvbox*) and **8 Atmospheric Mood & Nature Themes** (*Aurora Borealis*, *Sunset Synthwave*, *Deep Ocean*, *Forest Moss*, *Midnight Violet*, *Sakura Blossom*, *Crimson Velvet*, *Desert Gold*) — each crafted for Light, Dark, and Pure Black AMOLED modes with live preview cards in **Settings → Appearance**
+- **Expressive Home Hero Header & Quick Resume**: Time-of-day greeting banner, live Quick-Resume pill with animated equalizer bars, and one-tap **Shuffle**, **Favorites**, and **Library** action chips
+- **Glassmorphic Surfaces & Glowing Pill Borders**: Translucent frosted-tint **Glassmorphic** card/list style, glowing primary borders on active tracks and selected filter chips, and luminous active tab indicators on the floating navigation bar
+- **Toggleable Now Playing & Mini-Player Enhancements**:
+  - **Ambient Artwork Glow Halo** — soft multi-stop radial color glow behind the album cover
+  - **Vinyl Record Turntable Mode** — transforms Now Playing and Mini-Player covers into a smoothly spinning vinyl record with concentric grooves and center label
+  - **Animated Audio Visualizer Badge** — subtle live equalizer pill on Now Playing, Mini-Player, and Home Quick Resume
+  - **Tonal Glass Control Dock** — wraps bottom Now Playing controls in a translucent glassmorphic pill container
+- **Standalone Side-by-Side Android Package (`com.metrolist.music.evolved`)**: Installs cleanly alongside standard Metrolist with deterministic v1/v2/v3 release signing and seamless in-app updates on Android 14–16
+
+<br>
+
+<div align="center">
 <h1>Features</h1>
 </div>
 

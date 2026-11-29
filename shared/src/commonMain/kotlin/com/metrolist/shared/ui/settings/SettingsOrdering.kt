@@ -37,7 +37,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
             }
 
             SettingsPageId.PLAYER_STYLE -> {
-                listOf("layout", "background", "progress")
+                listOf("layout", "visualEffects", "background", "progress")
             }
 
             SettingsPageId.PLAYER_ARTWORK -> {
@@ -60,6 +60,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                     listOf(
                         "themeMode",
                         "autoPureBlack",
+                        "signatureThemeGallery",
                         "matugen",
                         "materialYou",
                         "themeColor",
@@ -79,6 +80,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "artistArtworkStyle",
                         "currentSongHighlightStyle",
                         "spinningNowPlayingArtwork",
+                        "showHomeHeroHeader",
                         "gridItemSize",
                     )
                 }
@@ -193,6 +195,15 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "musicVideoPlaybackEnabled",
                         "showPlayerVideoButton",
                         "musicVideoQuality",
+                    )
+                }
+
+                SettingsPageId.PLAYER_STYLE to "visualEffects" -> {
+                    listOf(
+                        "playerAmbientGlow",
+                        "playerVinylArtwork",
+                        "playerVisualizerBadge",
+                        "playerGlassControlDock",
                     )
                 }
 

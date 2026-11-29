@@ -131,10 +131,12 @@ fun rememberDynamicColorScheme(
     seedColor: Color,
     isDark: Boolean,
 ): ColorScheme {
+    val signatureTheme = Settings.shared.signatureTheme
     val paletteStyle = Settings.shared.themePaletteStyle
     val contrastLevel = Settings.shared.themeContrastLevel.contrastOverride ?: 0.0
-    return remember(seedColor, isDark, paletteStyle, contrastLevel) {
-        themeColorScheme(seedColor, isDark, paletteStyle, contrastLevel)
+    return remember(seedColor, isDark, signatureTheme, paletteStyle, contrastLevel) {
+        signatureColorScheme(signatureTheme, isDark, contrastLevel)
+            ?: themeColorScheme(seedColor, isDark, paletteStyle, contrastLevel)
     }
 }
 

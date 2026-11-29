@@ -161,8 +161,12 @@ import com.metrolist.shared.constants.PlaybackClientStatsJsonKey
 import com.metrolist.shared.constants.PlaybackClientStatsLaunchesKey
 import com.metrolist.shared.constants.PlaybackPitchKey
 import com.metrolist.shared.constants.PlaybackSpeedKey
+import com.metrolist.shared.constants.PlayerAmbientGlowKey
 import com.metrolist.shared.constants.PlayerConfigRemoteEtagKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
+import com.metrolist.shared.constants.PlayerGlassControlDockKey
+import com.metrolist.shared.constants.PlayerVinylArtworkKey
+import com.metrolist.shared.constants.PlayerVisualizerBadgeKey
 import com.metrolist.shared.constants.PlaylistCollectionSortingsKey
 import com.metrolist.shared.constants.PlaylistEditLockKey
 import com.metrolist.shared.constants.PlaylistPickerSortDirectionKey
@@ -185,12 +189,14 @@ import com.metrolist.shared.constants.ShowExpressiveMiniPlayerPlaylistButtonKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerPreviousButtonKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerProgressKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerSubscribeButtonKey
+import com.metrolist.shared.constants.ShowHomeHeroHeaderKey
 import com.metrolist.shared.constants.ShowLyricsOnPlayerKey
 import com.metrolist.shared.constants.ShowMiniPlayerLikeButtonKey
 import com.metrolist.shared.constants.ShowMiniPlayerPlaylistButtonKey
 import com.metrolist.shared.constants.ShowMiniPlayerSubscribeButtonKey
 import com.metrolist.shared.constants.ShowPlayerCastButtonKey
 import com.metrolist.shared.constants.ShowPlayerVideoButtonKey
+import com.metrolist.shared.constants.SignatureThemeKey
 import com.metrolist.shared.constants.SleepTimerDefaultFadeOutKey
 import com.metrolist.shared.constants.SleepTimerDefaultFinishCurrentSongKey
 import com.metrolist.shared.constants.SleepTimerDefaultMinutesKey
@@ -368,6 +374,12 @@ class Settings(
     var currentSongHighlightStyle by preference(CurrentSongHighlightStyleKey, CurrentSongHighlightStyle.EXPRESSIVE_PILL)
     var motionStyle by preference(MotionStyleKey, MotionStyle.EXPRESSIVE)
     var spinningNowPlayingArtwork by preference(SpinningNowPlayingArtworkKey, true)
+    var signatureTheme by preference(SignatureThemeKey, SignatureTheme.DYNAMIC)
+    var showHomeHeroHeader by preference(ShowHomeHeroHeaderKey, true)
+    var playerAmbientGlow by preference(PlayerAmbientGlowKey, true)
+    var playerVinylArtwork by preference(PlayerVinylArtworkKey, false)
+    var playerVisualizerBadge by preference(PlayerVisualizerBadgeKey, true)
+    var playerGlassControlDock by preference(PlayerGlassControlDockKey, true)
     var matugenTheme by preference(MatugenThemeKey, false)
 
     fun resetAppearanceSettings() {
@@ -377,6 +389,7 @@ class Settings(
         themeMode = ThemeMode.AUTO
         autoPureBlack = false
         selectedThemeColor = 0L
+        signatureTheme = SignatureTheme.DYNAMIC
         themePaletteStyle = ThemePaletteStyle.TONAL_SPOT
         themeContrastLevel = ThemeContrastLevel.SYSTEM
         cornerStyle = CornerStyle.EXPRESSIVE
@@ -388,6 +401,11 @@ class Settings(
         currentSongHighlightStyle = CurrentSongHighlightStyle.EXPRESSIVE_PILL
         motionStyle = MotionStyle.EXPRESSIVE
         spinningNowPlayingArtwork = true
+        showHomeHeroHeader = true
+        playerAmbientGlow = true
+        playerVinylArtwork = false
+        playerVisualizerBadge = true
+        playerGlassControlDock = true
         gridItemSize = GridItemSize.BIG
         densityScaleFactor = 1f
         enableLandscapeScaling = false
