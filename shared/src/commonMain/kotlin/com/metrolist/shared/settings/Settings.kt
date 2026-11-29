@@ -75,7 +75,12 @@ import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DisableAnimatedArtworkOnMobileDataKey
 import com.metrolist.shared.constants.DiscordAlbumTemplateKey
+import com.metrolist.shared.constants.DiscordLyricPrefixKey
+import com.metrolist.shared.constants.DiscordLyricSourceKey
+import com.metrolist.shared.constants.DiscordMemberListDisplayKey
 import com.metrolist.shared.constants.DiscordPendingAuthSessionKey
+import com.metrolist.shared.constants.DiscordShowLiveLyricsKey
+import com.metrolist.shared.constants.DiscordShowNextLyricLineKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
 import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
 import com.metrolist.shared.constants.DownloadedCollectionSortKey
@@ -708,6 +713,11 @@ class Settings(
     var keepScreenOnMode by preference(KeepScreenOnMode.NEVER)
     var enableDiscordIntegration by preference(false)
     var discordRpcShowArtistIcon by preference(true)
+    var discordShowLiveLyrics by preference(DiscordShowLiveLyricsKey, false)
+    var discordLyricPrefix by preference(DiscordLyricPrefixKey, DiscordLyricPrefix.NOTE)
+    var discordShowNextLyricLine by preference(DiscordShowNextLyricLineKey, false)
+    var discordLyricSource by preference(DiscordLyricSourceKey, DiscordLyricSource.ORIGINAL)
+    var discordMemberListDisplay by preference(DiscordMemberListDisplayKey, DiscordMemberListDisplay.LYRIC_OR_DETAILS)
     var discordAdvancedMode by preference(false)
     var discordActivityType by preference("2")
     var discordActivityName by preference("")

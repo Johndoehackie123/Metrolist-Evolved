@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordDefaults
+import com.metrolist.shared.discord.DiscordLyricsTracker
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.discord.discordPlaybackTimestamps
@@ -22,6 +23,7 @@ import com.metrolist.shared.generated.resources.discord_unknown_album
 import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -30,6 +32,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
+import org.koin.core.context.GlobalContext
 import java.util.LinkedHashMap
 import java.util.Locale
 
@@ -140,6 +143,24 @@ object DiscordRpcState {
         val songTitle = song.title
 
         val settings = Settings.shared
+        val positionMs = PlayerState.player.currentPlaybackPositionMs()
+        if (LyricsState.currentLyricsSongId == song.id && LyricsState.currentLyricsEntries.isNotEmpty()) {
+            DiscordLyricsTracker.updateFromPlayerUi(
+                songId = song.id,
+                entries = LyricsState.currentLyricsEntries,
+                offsetMs = LyricsState.currentLyricsOffsetMs,
+            )
+        } else if (settings.discordShowLiveLyrics) {
+            DiscordLyricsTracker.ensureLoaded(song) { GlobalContext.getOrNull()?.getOrNull<LyricsRepository>() }
+        }
+        val activeLyric =
+            DiscordLyricsTracker.resolveActiveLyric(
+                songId = song.id,
+                positionMs = positionMs,
+                isPlaying = isPlaying,
+                source = settings.discordLyricSource,
+                globalOffsetMs = settings.lyricsGlobalOffsetMs,
+            )
         val activity =
             DiscordActivityBuilder.build(
                 song = song,
@@ -174,6 +195,11 @@ object DiscordRpcState {
                 basicBtn1Label = labels.button1,
                 basicBtn2Label = labels.button2,
                 unknownAlbum = labels.unknownAlbum,
+                showLiveLyrics = settings.discordShowLiveLyrics,
+                activeLyric = activeLyric,
+                lyricPrefix = settings.discordLyricPrefix,
+                showNextLyricLine = settings.discordShowNextLyricLine,
+                memberListDisplay = settings.discordMemberListDisplay,
             )
 
         DiscordRpcManager.setActivity(

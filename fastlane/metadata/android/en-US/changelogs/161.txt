@@ -1,0 +1,1 @@
+Add live synced lyrics to Discord Rich Presence with configurable server member-list display (Live Lyric, Song Title, Artist, or App Name), prefix styles (♪, ❝❞, 🎤, Plain), optional next-line preview, translated/romanized lyric support, smart fallback, and {lyric} template tokens.

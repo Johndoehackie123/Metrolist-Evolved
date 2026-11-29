@@ -1,8 +1,12 @@
 package com.metrolist.shared.discord
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.DiscordLyricPrefix
+import com.metrolist.shared.settings.DiscordMemberListDisplay
 
 object DiscordActivityBuilder {
+    private const val APP_DISPLAY_NAME = "Metrolist Evolved"
+
     fun build(
         song: SongItem,
         artistName: String,
@@ -26,6 +30,11 @@ object DiscordActivityBuilder {
         basicBtn2Label: String = DiscordDefaults.BUTTON2_LABEL,
         unknownAlbum: String = "",
         albumTemplate: String = DiscordDefaults.ALBUM_TEMPLATE,
+        showLiveLyrics: Boolean = false,
+        activeLyric: DiscordActiveLyricSnapshot? = null,
+        lyricPrefix: DiscordLyricPrefix = DiscordLyricPrefix.NOTE,
+        showNextLyricLine: Boolean = false,
+        memberListDisplay: DiscordMemberListDisplay = DiscordMemberListDisplay.LYRIC_OR_DETAILS,
     ): DiscordActivity {
         val state: String
         val details: String?
@@ -37,112 +46,127 @@ object DiscordActivityBuilder {
         val artistId = song.artists.firstOrNull()?.id ?: ""
         val albumId = song.album?.id ?: ""
 
+        val formattedLyric =
+            if (showLiveLyrics && activeLyric != null) {
+                DiscordLyricsTracker.formatLyricLine(activeLyric.currentLine, lyricPrefix).takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+        val rawNextLyric = if (showLiveLyrics) activeLyric?.nextLine?.trim().orEmpty() else ""
+        val lyricDisplayLine =
+            if (formattedLyric != null && showNextLyricLine && rawNextLyric.isNotEmpty()) {
+                "$formattedLyric · $rawNextLyric"
+            } else {
+                formattedLyric
+            }
+        val artistSongSummary =
+            if (artistName.isNotBlank()) {
+                "$artistName — $songTitle"
+            } else {
+                songTitle
+            }
+
+        fun renderTemplate(tpl: String): String =
+            DiscordTemplateRenderer.render(
+                template = tpl,
+                title = songTitle,
+                artist = artistName,
+                album = albumName,
+                songId = song.id,
+                artistId = artistId,
+                albumId = albumId,
+                unknownAlbum = unknownAlbum,
+                lyric = formattedLyric ?: songTitle,
+                nextLyric = rawNextLyric,
+            )
+
         if (advancedMode) {
-            state =
-                DiscordTemplateRenderer.render(
-                    stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE },
-                    songTitle,
-                    artistName,
-                    albumName,
-                    song.id,
-                    artistId,
-                    albumId,
-                    unknownAlbum,
-                )
-            details =
-                DiscordTemplateRenderer.render(
-                    detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE },
-                    songTitle,
-                    artistName,
-                    albumName,
-                    song.id,
-                    artistId,
-                    albumId,
-                    unknownAlbum,
-                )
+            val effectiveStateTpl = stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }
+            val effectiveDetailsTpl = detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE }
+            val customUsesLyricToken =
+                effectiveStateTpl.contains("{lyric") ||
+                    effectiveDetailsTpl.contains("{lyric") ||
+                    activityName.orEmpty().contains("{lyric") ||
+                    albumTemplate.contains("{lyric")
+
+            if (lyricDisplayLine != null && !customUsesLyricToken) {
+                // Apply Lyric-on-Top, Artist — Song below when Live Lyrics is enabled without manual {lyric} tokens.
+                details = lyricDisplayLine
+                state = artistSongSummary
+            } else {
+                state = renderTemplate(effectiveStateTpl)
+                details = renderTemplate(effectiveDetailsTpl)
+            }
             renderedBtn1Label =
                 if (btn1Enabled) {
-                    DiscordTemplateRenderer.render(
-                        btn1Label.ifEmpty { DiscordDefaults.BUTTON1_LABEL },
-                        songTitle,
-                        artistName,
-                        albumName,
-                        song.id,
-                        artistId,
-                        albumId,
-                        unknownAlbum,
-                    )
+                    renderTemplate(btn1Label.ifEmpty { DiscordDefaults.BUTTON1_LABEL })
                 } else {
                     null
                 }
             renderedBtn1Url =
                 if (btn1Enabled) {
-                    DiscordTemplateRenderer.render(
-                        btn1Url.ifEmpty { DiscordDefaults.BUTTON1_URL_TEMPLATE },
-                        songTitle,
-                        artistName,
-                        albumName,
-                        song.id,
-                        artistId,
-                        albumId,
-                        unknownAlbum,
-                    )
+                    renderTemplate(btn1Url.ifEmpty { DiscordDefaults.BUTTON1_URL_TEMPLATE })
                 } else {
                     null
                 }
             renderedBtn2Label =
                 if (btn2Enabled) {
-                    DiscordTemplateRenderer.render(
-                        btn2Label.ifEmpty { DiscordDefaults.BUTTON2_LABEL },
-                        songTitle,
-                        artistName,
-                        albumName,
-                        song.id,
-                        artistId,
-                        albumId,
-                        unknownAlbum,
-                    )
+                    renderTemplate(btn2Label.ifEmpty { DiscordDefaults.BUTTON2_LABEL })
                 } else {
                     null
                 }
             renderedBtn2Url =
                 if (btn2Enabled) {
-                    DiscordTemplateRenderer.render(
-                        btn2Url.ifEmpty { DiscordDefaults.BUTTON2_URL },
-                        songTitle,
-                        artistName,
-                        albumName,
-                        song.id,
-                        artistId,
-                        albumId,
-                        unknownAlbum,
-                    )
+                    renderTemplate(btn2Url.ifEmpty { DiscordDefaults.BUTTON2_URL })
                 } else {
                     null
                 }
         } else {
-            state = artistName
-            details = songTitle
+            if (lyricDisplayLine != null) {
+                details = lyricDisplayLine
+                state = artistSongSummary
+            } else {
+                details = songTitle
+                state = artistName
+            }
             renderedBtn1Label = basicBtn1Label
             renderedBtn1Url = "${DiscordDefaults.YOUTUBE_WATCH_URL}${song.id}"
             renderedBtn2Label = basicBtn2Label
             renderedBtn2Url = DiscordDefaults.BUTTON2_URL
         }
 
+        val defaultActivityName =
+            when (memberListDisplay) {
+                DiscordMemberListDisplay.APP_NAME -> APP_DISPLAY_NAME
+                else -> songTitle
+            }
+
         val renderedName =
             if (advancedMode && !activityName.isNullOrEmpty()) {
-                DiscordTemplateRenderer.render(
-                    activityName,
-                    songTitle,
-                    artistName,
-                    albumName,
-                    song.id,
-                    artistId,
-                    albumId,
-                    unknownAlbum,
-                )
+                renderTemplate(activityName)
             } else {
-                activityName?.takeIf { it.isNotEmpty() } ?: songTitle
+                activityName?.takeIf { it.isNotEmpty() } ?: defaultActivityName
+            }
+
+        val statusDisplayType =
+            when (memberListDisplay) {
+                DiscordMemberListDisplay.LYRIC_OR_DETAILS -> DiscordActivity.STATUS_DISPLAY_DETAILS
+                DiscordMemberListDisplay.SONG_TITLE -> DiscordActivity.STATUS_DISPLAY_NAME
+                DiscordMemberListDisplay.ARTIST_OR_STATE -> DiscordActivity.STATUS_DISPLAY_STATE
+                DiscordMemberListDisplay.APP_NAME -> DiscordActivity.STATUS_DISPLAY_NAME
+            }
+
+        val baseLargeText =
+            if (advancedMode) {
+                renderTemplate(albumTemplate.ifEmpty { DiscordDefaults.ALBUM_TEMPLATE })
+            } else {
+                albumName
+            }
+        val largeText =
+            if (lyricDisplayLine != null && showNextLyricLine && rawNextLyric.isNotEmpty() && baseLargeText.isNullOrBlank()) {
+                "Next: $rawNextLyric"
+            } else {
+                baseLargeText
             }
 
         return DiscordActivity(
@@ -153,27 +177,14 @@ object DiscordActivityBuilder {
             startTimestamp = startTimestamp,
             endTimestamp = endTimestamp,
             largeImage = song.thumbnail,
-            largeText =
-                if (advancedMode) {
-                    DiscordTemplateRenderer.render(
-                        albumTemplate.ifEmpty { DiscordDefaults.ALBUM_TEMPLATE },
-                        songTitle,
-                        artistName,
-                        albumName,
-                        song.id,
-                        artistId,
-                        albumId,
-                        unknownAlbum,
-                    )
-                } else {
-                    albumName
-                },
+            largeText = largeText,
             smallImage = artistThumbnail,
             smallText = artistName,
             button1Label = renderedBtn1Label,
             button1Url = renderedBtn1Url,
             button2Label = renderedBtn2Label,
             button2Url = renderedBtn2Url,
+            statusDisplayType = statusDisplayType,
         )
     }
 }

@@ -18,8 +18,12 @@ data class DiscordActivity(
     val button1Url: String?,
     val button2Label: String?,
     val button2Url: String?,
+    val statusDisplayType: Int? = null,
 ) {
     companion object {
         const val TYPE_LISTENING = 2
+        const val STATUS_DISPLAY_NAME = 0
+        const val STATUS_DISPLAY_STATE = 1
+        const val STATUS_DISPLAY_DETAILS = 2
     }
 }

@@ -13,6 +13,8 @@ object DiscordTemplateRenderer {
         artistId: String = "",
         albumId: String = "",
         unknownAlbum: String = "",
+        lyric: String = "",
+        nextLyric: String = "",
     ): String {
         val artistUrl = if (artistId.isNotEmpty()) "https://music.youtube.com/channel/$artistId" else ""
         val songUrl = if (songId.isNotEmpty()) "${DiscordDefaults.YOUTUBE_WATCH_URL}$songId" else ""
@@ -41,6 +43,9 @@ object DiscordTemplateRenderer {
             .replace("{video.id}", songId)
             .replace("{song.id}", songId)
             .replace("{song_id}", songId)
+            .replace("{lyric}", lyric)
+            .replace("{lyrics}", lyric)
+            .replace("{next_lyric}", nextLyric)
     }
 
     val PLACEHOLDERS =
@@ -53,6 +58,8 @@ object DiscordTemplateRenderer {
             "{artist_name}",
             "{album.name}",
             "{album_name}",
+            "{lyric}",
+            "{next_lyric}",
             "{video_id}",
             "{video.id}",
             "{song.id}",

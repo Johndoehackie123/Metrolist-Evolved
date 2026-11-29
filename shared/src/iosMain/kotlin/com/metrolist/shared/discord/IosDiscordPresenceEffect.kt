@@ -14,6 +14,7 @@ import com.metrolist.shared.generated.resources.discord_button1_text_default
 import com.metrolist.shared.generated.resources.discord_button2_text_default
 import com.metrolist.shared.generated.resources.discord_unknown_album
 import com.metrolist.shared.generated.resources.unknown_artist
+import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.playback.PlaybackUiState
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
+import org.koin.mp.KoinPlatform
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplication
@@ -67,6 +69,7 @@ internal fun IosDiscordPresenceEffect(
             }
         }
         LaunchedEffect(Unit) {
+            val lyricsRepository = runCatching { KoinPlatform.getKoin().get<LyricsRepository>() }.getOrNull()
             maintainDiscordPlaybackSession(
                 updates =
                     snapshotFlow { Triple(Settings.shared.enableDiscordIntegration, discordSettingsVisible, foreground) }
@@ -88,13 +91,35 @@ internal fun IosDiscordPresenceEffect(
                                         }
                                     }.distinctUntilChanged()
                                     .flatMapLatest { playbackState ->
-                                        snapshotFlow {
-                                            val settings = Settings.shared
+                                        if (playbackState != null &&
+                                            Settings.shared.discordShowLiveLyrics &&
+                                            lyricsRepository != null
+                                        ) {
+                                            DiscordLyricsTracker.ensureLoaded(
+                                                song = playbackState.song,
+                                            ) { lyricsRepository }
+                                        }
+                                        combine(
+                                            snapshotFlow {
+                                                val settings = Settings.shared
+                                                buildMobileDiscordPlaybackUpdate(
+                                                    playback = playbackState,
+                                                    settingsVisible = settingsVisible,
+                                                    foreground = foreground,
+                                                    settings = settings,
+                                                    unknownArtist = unknownArtist.value,
+                                                    unknownAlbum = unknownAlbum.value,
+                                                    button1Default = button1.value,
+                                                    button2Default = button2.value,
+                                                )
+                                            },
+                                            DiscordLyricsTracker.revision,
+                                        ) { _, _ ->
                                             buildMobileDiscordPlaybackUpdate(
                                                 playback = playbackState,
                                                 settingsVisible = settingsVisible,
                                                 foreground = foreground,
-                                                settings = settings,
+                                                settings = Settings.shared,
                                                 unknownArtist = unknownArtist.value,
                                                 unknownAlbum = unknownAlbum.value,
                                                 button1Default = button1.value,

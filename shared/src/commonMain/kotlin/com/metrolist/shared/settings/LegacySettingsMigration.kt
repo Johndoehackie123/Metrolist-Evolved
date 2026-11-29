@@ -7,6 +7,11 @@ import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
 import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.DensityScaleKey
+import com.metrolist.shared.constants.DiscordLyricPrefixKey
+import com.metrolist.shared.constants.DiscordLyricSourceKey
+import com.metrolist.shared.constants.DiscordMemberListDisplayKey
+import com.metrolist.shared.constants.DiscordShowLiveLyricsKey
+import com.metrolist.shared.constants.DiscordShowNextLyricLineKey
 import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
 import com.metrolist.shared.constants.DownloadedCollectionSortKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
@@ -191,6 +196,9 @@ private val enumTypes =
         AppleMusicArtistVideoResolutionKey to AnimatedCoverResolution.entries.map { it.name },
         YouTubeCanvasQualityKey to MusicVideoQuality.entries.map { it.name },
         YouTubeCanvasModeKey to YouTubeCanvasMode.entries.map { it.name },
+        DiscordLyricPrefixKey to DiscordLyricPrefix.entries.map { it.name },
+        DiscordLyricSourceKey to DiscordLyricSource.entries.map { it.name },
+        DiscordMemberListDisplayKey to DiscordMemberListDisplay.entries.map { it.name },
         "androidAutoPinnedPlaylistPlaybackMode" to AutomotivePinnedPlaylistPlaybackMode.entries.map { it.name },
     )
 
@@ -216,6 +224,8 @@ private val booleanKeys =
         PlayerVinylArtworkKey,
         PlayerVisualizerBadgeKey,
         PlayerGlassControlDockKey,
+        DiscordShowLiveLyricsKey,
+        DiscordShowNextLyricLineKey,
         "enableHapticFeedback",
         "showMiniplayer",
         "miniplayerFocusMode",

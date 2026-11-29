@@ -25,6 +25,7 @@ import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
+import com.metrolist.shared.discord.DiscordLyricsTracker
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.model.AgentInfo
@@ -407,6 +408,13 @@ class PlayerViewModel(
         playerConnection.isPlaying
             .onEach { isPlaying ->
                 _uiState.value = _uiState.value.copy(isPlaying = isPlaying)
+            }.launchIn(viewModelScope)
+
+        _uiState
+            .map { Triple(it.currentSong?.id, it.lyrics, it.lyricsOffsetMs) }
+            .distinctUntilChanged()
+            .onEach { (songId, entries, offsetMs) ->
+                DiscordLyricsTracker.updateFromPlayerUi(songId, entries, offsetMs)
             }.launchIn(viewModelScope)
 
         playerConnection.duration

@@ -91,6 +91,7 @@ import com.metrolist.shared.deviceconnect.DcSyncError
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordDefaults
+import com.metrolist.shared.discord.DiscordLyricsTracker
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.discord.discordPlaybackTimestamps
@@ -126,6 +127,7 @@ import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.observePlaybackCheckpoints
 import com.metrolist.shared.playback.shouldSkipAfterPlaybackFailure
 import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
+import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.BlockedContent
@@ -292,6 +294,7 @@ class MusicService :
     private val audioCacheManager: AudioCacheManager by inject()
     private val musicVideoResolver: MusicVideoResolver by inject()
     private val database: MusicDatabase by inject()
+    private val lyricsRepository: LyricsRepository by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
 
     lateinit var player: AndroidPlaybackPlayer
@@ -1081,20 +1084,28 @@ class MusicService :
             DiscordRpcManager.settingsRevision.collect { syncDiscordState() }
         }
         serviceScope.launch {
+            DiscordLyricsTracker.revision.collect {
+                if (Settings.shared.enableDiscordIntegration && Settings.shared.discordShowLiveLyrics) {
+                    syncDiscordState()
+                }
+            }
+        }
+        serviceScope.launch {
             combine(
-                snapshotFlow { Settings.shared.enableDiscordIntegration },
+                snapshotFlow { Settings.shared.enableDiscordIntegration to Settings.shared.discordShowLiveLyrics },
                 player.isPlaying,
                 listeningHistory.reportingEnabled,
-            ) { enabled, playing, reporting -> enabled && playing && reporting }
+            ) { (enabled, liveLyrics), playing, reporting -> (enabled && playing && reporting) to liveLyrics }
                 .distinctUntilChanged()
-                .collectLatest { enabled ->
+                .collectLatest { (enabled, liveLyrics) ->
                     if (!enabled) {
                         DiscordRpcManager.clear()
                         return@collectLatest
                     }
+                    val tickInterval = if (liveLyrics) 1_500.milliseconds else 30_000.milliseconds
                     while (isActive) {
                         syncDiscordState()
-                        delay(30_000.milliseconds)
+                        delay(tickInterval)
                     }
                 }
         }
@@ -3829,6 +3840,18 @@ class MusicService :
         val songTitle = song.title
 
         val settings = Settings.shared
+        val positionMs = player.currentPosition.value
+        if (settings.discordShowLiveLyrics) {
+            DiscordLyricsTracker.ensureLoaded(song) { lyricsRepository }
+        }
+        val activeLyric =
+            DiscordLyricsTracker.resolveActiveLyric(
+                songId = song.id,
+                positionMs = positionMs,
+                isPlaying = isPlaying,
+                source = settings.discordLyricSource,
+                globalOffsetMs = settings.lyricsGlobalOffsetMs,
+            )
         val activity =
             DiscordActivityBuilder.build(
                 song = song,
@@ -3867,6 +3890,11 @@ class MusicService :
                 basicBtn1Label = getString(R.string.discord_button1_text_default),
                 basicBtn2Label = getString(R.string.discord_button2_text_default),
                 unknownAlbum = getString(R.string.discord_unknown_album),
+                showLiveLyrics = settings.discordShowLiveLyrics,
+                activeLyric = activeLyric,
+                lyricPrefix = settings.discordLyricPrefix,
+                showNextLyricLine = settings.discordShowNextLyricLine,
+                memberListDisplay = settings.discordMemberListDisplay,
             )
 
         DiscordRpcManager.setActivity(

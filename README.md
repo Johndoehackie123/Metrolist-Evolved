@@ -72,7 +72,7 @@ Metrolist Evolved builds on Metrolist's multi-platform Material 3 Expressive fou
 - YouTube Music playback with or without signing in
 - Android 7+, iOS 15+, Windows 10+, macOS 15+ and Linux support
 - Material 3 Expressive design
-- Discord Rich Presence and scrobbling through Last.fm and ListenBrainz
+- Discord Rich Presence with live synced lyrics, custom prefix styles, translated/romanized lyric support, configurable server member-list status, and scrobbling through Last.fm and ListenBrainz
 - No ads
 - Listen Together for shared playback online
 - Casting to Google Cast, F-Cast and SONOS devices, and over DLNA (Android and desktop)

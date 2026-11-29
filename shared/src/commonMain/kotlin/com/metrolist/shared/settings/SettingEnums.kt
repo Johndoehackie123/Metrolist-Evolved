@@ -283,4 +283,24 @@ enum class MotionStyle {
     REDUCED,
 }
 
+enum class DiscordLyricPrefix {
+    NOTE,
+    QUOTES,
+    MICROPHONE,
+    PLAIN,
+}
+
+enum class DiscordLyricSource {
+    ORIGINAL,
+    TRANSLATED,
+    ROMANIZED,
+}
+
+enum class DiscordMemberListDisplay {
+    LYRIC_OR_DETAILS,
+    SONG_TITLE,
+    ARTIST_OR_STATE,
+    APP_NAME,
+}
+
 enum class SongShareLink { YOUTUBE_MUSIC, SONG_LINK }
