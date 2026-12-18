@@ -3,8 +3,10 @@ package com.metrolist.shared.ui.update
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,7 +43,10 @@ fun UpdateInfo(
             shape = RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner),
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             details.forEachIndexed { index, (label, value) ->
                 InfoTile(
                     label = label,
@@ -56,7 +61,7 @@ fun UpdateInfo(
                             bottomStart = if (index == 0) outer else inner,
                             bottomEnd = if (index == details.lastIndex) outer else inner,
                         ),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             }
         }
@@ -80,7 +85,10 @@ private fun InfoTile(
         contentColor = contentColor,
         border = BorderStroke(1.dp, borderColor),
     ) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 15.dp)) {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 15.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = contentColor.copy(alpha = 0.85f))
             Spacer(Modifier.height(2.dp))
             Text(

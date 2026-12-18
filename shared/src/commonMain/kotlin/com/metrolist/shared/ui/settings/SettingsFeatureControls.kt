@@ -32,8 +32,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.byValue
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -49,11 +53,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -300,6 +307,7 @@ private fun lyricsProviderLabel(provider: LyricsProvider): String =
         LyricsProvider.BETTERLYRICS -> stringResource(Res.string.brand_better_lyrics)
         LyricsProvider.LRCRED -> stringResource(Res.string.brand_lrcred)
         LyricsProvider.UNISON -> stringResource(Res.string.brand_unison)
+        LyricsProvider.LIMUSIC -> stringResource(Res.string.brand_limusic)
         LyricsProvider.LRCLIB -> stringResource(Res.string.brand_lrclib)
         LyricsProvider.KUGOU -> stringResource(Res.string.brand_kugou)
         LyricsProvider.PAXSENIX -> stringResource(Res.string.brand_paxsenix)
@@ -314,6 +322,7 @@ private fun lyricsProviderDescription(provider: LyricsProvider): String =
             LyricsProvider.BETTERLYRICS -> Res.string.lyrics_provider_better_lyrics_description
             LyricsProvider.LRCRED -> Res.string.lyrics_provider_lrcred_description
             LyricsProvider.UNISON -> Res.string.lyrics_provider_unison_description
+            LyricsProvider.LIMUSIC -> Res.string.lyrics_provider_limusic_description
             LyricsProvider.LRCLIB -> Res.string.lyrics_provider_lrclib_description
             LyricsProvider.KUGOU -> Res.string.lyrics_provider_kugou_description
             LyricsProvider.PAXSENIX -> Res.string.lyrics_provider_paxsenix_description
@@ -336,7 +345,7 @@ internal fun lyricsAiProviderLabel(provider: String): String =
         "XAi" -> stringResource(Res.string.brand_xai)
         "OpenCodeZen" -> stringResource(Res.string.brand_opencode_zen)
         "OpenCodeGo" -> stringResource(Res.string.brand_opencode_go)
-        "Kilo" -> stringResource(Res.string.brand_kilo)
+        "Kilo" -> stringResource(Res.string.ai_provider_keyless, stringResource(Res.string.brand_kilo))
         "Groq" -> stringResource(Res.string.brand_groq)
         "DeepSeek" -> stringResource(Res.string.brand_deepseek)
         "Inception" -> stringResource(Res.string.brand_inception)
@@ -408,34 +417,59 @@ internal fun ThemeModePreview(
 
 @Composable
 internal fun sliderStyleChoices(): List<SettingsChoice> =
-    listOf(
-        SettingsChoice(
-            SliderStyle.DEFAULT.name,
-            stringResource(Res.string.slider_standard),
-            preview = { SliderStylePreview(SliderStyle.DEFAULT) },
-        ),
-        SettingsChoice(
-            SliderStyle.WAVY.name,
-            stringResource(Res.string.wavy),
-            preview = { SliderStylePreview(SliderStyle.WAVY) },
-        ),
-        SettingsChoice(
-            SliderStyle.SLIM.name,
-            stringResource(Res.string.slim),
-            preview = { SliderStylePreview(SliderStyle.SLIM) },
-        ),
-        SettingsChoice(
-            SliderStyle.SQUIGGLY.name,
-            stringResource(Res.string.squiggly),
-            preview = { SliderStylePreview(SliderStyle.SQUIGGLY) },
-        ),
-    )
+    buildList {
+        add(
+            SettingsChoice(
+                SliderStyle.DEFAULT.name,
+                stringResource(Res.string.slider_standard),
+                preview = { SliderStylePreview(SliderStyle.DEFAULT) },
+            ),
+        )
+        add(
+            SettingsChoice(
+                SliderStyle.DEFAULT_BUFFERED.name,
+                stringResource(Res.string.slider_standard_buffered),
+                preview = { SliderStylePreview(SliderStyle.DEFAULT_BUFFERED, bufferedFraction = 0.85f) },
+            ),
+        )
+        add(
+            SettingsChoice(
+                SliderStyle.WAVY.name,
+                stringResource(Res.string.wavy),
+                preview = { SliderStylePreview(SliderStyle.WAVY) },
+            ),
+        )
+        add(
+            SettingsChoice(
+                SliderStyle.SLIM.name,
+                stringResource(Res.string.slim),
+                preview = { SliderStylePreview(SliderStyle.SLIM) },
+            ),
+        )
+        add(
+            SettingsChoice(
+                SliderStyle.SQUIGGLY.name,
+                stringResource(Res.string.squiggly),
+                preview = { SliderStylePreview(SliderStyle.SQUIGGLY) },
+            ),
+        )
+        if (Settings.shared.metroEasterEggUnlocked || Settings.shared.sliderStyle == SliderStyle.METRO) {
+            add(
+                SettingsChoice(
+                    SliderStyle.METRO.name,
+                    stringResource(Res.string.metro_easter_egg_title),
+                    preview = { SliderStylePreview(SliderStyle.METRO) },
+                ),
+            )
+        }
+    }
 
 @Composable
 internal fun SliderStylePreview(
     style: SliderStyle,
     modifier: Modifier = Modifier.width(72.dp),
     trackThicknessDp: Float = Settings.shared.sliderTrackThicknessDp,
+    bufferedFraction: Float = 0f,
 ) {
     val defaultColors = SliderDefaults.colors()
     val colors =
@@ -454,6 +488,7 @@ internal fun SliderStylePreview(
         style = style,
         colors = colors,
         isPlaying = true,
+        bufferedFraction = bufferedFraction,
         trackThicknessDp = trackThicknessDp,
         enabled = false,
     )
@@ -469,7 +504,20 @@ internal fun ThemeSeedColorSetting(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val selectedColor = parseThemeSeedColor(selectedValue)
-    var hex by remember(selectedValue) { mutableStateOf(selectedColor.toHexRgb()) }
+    val hex = remember { TextFieldState(selectedColor.toHexRgb()) }
+    val latestSelectedColor by rememberUpdatedState(selectedColor)
+    val latestOnColorSelected by rememberUpdatedState(onColorSelected)
+    LaunchedEffect(selectedValue) {
+        val selectedHex = selectedColor.toHexRgb()
+        if (hex.text.toString() != selectedHex) hex.setTextAndPlaceCursorAtEnd(selectedHex)
+    }
+    LaunchedEffect(hex) {
+        snapshotFlow { hex.text.toString() }.collect { text ->
+            val rgb = text.toLongOrNull(16)?.takeIf { text.length == 6 } ?: return@collect
+            val color = Color(color = 0xFF000000L or rgb)
+            if (color != latestSelectedColor) latestOnColorSelected(color.value.toLong())
+        }
+    }
     val presets =
         remember {
             listOf(
@@ -515,7 +563,7 @@ internal fun ThemeSeedColorSetting(
                     shape = CircleShape,
                     color = scheme.surfaceContainerHighest,
                     onClick = {
-                        hex = color.toHexRgb()
+                        hex.setTextAndPlaceCursorAtEnd(color.toHexRgb())
                         onColorSelected(color.value.toLong())
                         focusManager.clearFocus()
                         keyboardController?.hide()
@@ -529,22 +577,19 @@ internal fun ThemeSeedColorSetting(
                 }
             }
         }
-        val isFullValidHex = hex.length == 6 && hex.toLongOrNull(16) != null
+        val hexText = hex.text.toString()
+        val isFullValidHex = hexText.length == 6 && hexText.toLongOrNull(16) != null
 
         OutlinedTextField(
-            value = hex,
-            onValueChange = { input ->
-                val normalized =
-                    input
+            state = hex,
+            inputTransformation =
+                InputTransformation.byValue { _, proposed ->
+                    proposed
+                        .toString()
                         .filter { character -> character in '0'..'9' || character.lowercaseChar() in 'a'..'f' }
                         .take(6)
                         .uppercase()
-                hex = normalized
-                normalized.toLongOrNull(16)?.takeIf { normalized.length == 6 }?.let { rgb ->
-                    val color = Color(color = 0xFF000000L or rgb)
-                    onColorSelected(color.value.toLong())
-                }
-            },
+                },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(Res.string.settings_color_hex)) },
             prefix = { Text("#") },
@@ -552,7 +597,7 @@ internal fun ThemeSeedColorSetting(
                 if (isFullValidHex) {
                     IconButton(
                         onClick = {
-                            hex.toLongOrNull(16)?.let { rgb ->
+                            hex.text.toString().toLongOrNull(16)?.let { rgb ->
                                 val color = Color(color = 0xFF000000L or rgb)
                                 onColorSelected(color.value.toLong())
                             }
@@ -569,19 +614,17 @@ internal fun ThemeSeedColorSetting(
                     }
                 }
             },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions =
-                KeyboardActions(
-                    onDone = {
-                        hex.toLongOrNull(16)?.takeIf { hex.length == 6 }?.let { rgb ->
-                            val color = Color(color = 0xFF000000L or rgb)
-                            onColorSelected(color.value.toLong())
-                        }
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                    },
-                ),
+            onKeyboardAction = {
+                val text = hex.text.toString()
+                text.toLongOrNull(16)?.takeIf { text.length == 6 }?.let { rgb ->
+                    val color = Color(color = 0xFF000000L or rgb)
+                    onColorSelected(color.value.toLong())
+                }
+                focusManager.clearFocus()
+                keyboardController?.hide()
+            },
         )
     }
 }

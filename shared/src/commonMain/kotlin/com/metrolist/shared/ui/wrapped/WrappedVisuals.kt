@@ -4,11 +4,7 @@ package com.metrolist.shared.ui.wrapped
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -62,6 +58,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -74,10 +71,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -90,10 +86,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
-import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.wrapped_flex
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.rememberDecorativeAnimationPhase
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -104,7 +99,6 @@ import com.metrolist.shared.ui.theme.rememberReducedMotion
 import com.metrolist.shared.ui.utils.settled
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.Font
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -147,34 +141,31 @@ internal fun wrappedPalette(chapter: WrappedChapter): WrappedPalette {
     val container: Color
     val onContainer: Color
     val accent: Color
-    val inverted: Boolean
-    // Posters alternate light and dark and rotate through the three accent hues.
-    when (chapter) {
-        WrappedChapter.COVER, WrappedChapter.SUMMARY, WrappedChapter.ARTISTS -> {
+    // Posters alternate light and dark and rotate through the three accent hues in chapter order.
+    val inverted = chapter.ordinal % 2 == 1
+    when (chapter.ordinal % 3) {
+        0 -> {
             light = c.primaryFixed
             deep = c.onPrimaryFixed
             container = c.primaryContainer
             onContainer = c.onPrimaryContainer
             accent = c.tertiaryFixedDim
-            inverted = chapter == WrappedChapter.ARTISTS
         }
 
-        WrappedChapter.TIME, WrappedChapter.MIX -> {
+        1 -> {
             light = c.tertiaryFixed
             deep = c.onTertiaryFixed
             container = c.tertiaryContainer
             onContainer = c.onTertiaryContainer
             accent = c.primaryFixedDim
-            inverted = chapter == WrappedChapter.TIME
         }
 
-        WrappedChapter.TRACKS, WrappedChapter.ALBUMS -> {
+        else -> {
             light = c.secondaryFixed
             deep = c.onSecondaryFixed
             container = c.secondaryContainer
             onContainer = c.onSecondaryContainer
-            accent = if (chapter == WrappedChapter.TRACKS) c.primaryFixedDim else c.tertiaryFixedDim
-            inverted = chapter == WrappedChapter.ALBUMS
+            accent = if (inverted) c.tertiaryFixedDim else c.primaryFixedDim
         }
     }
     return when {
@@ -184,7 +175,8 @@ internal fun wrappedPalette(chapter: WrappedChapter): WrappedPalette {
         }
 
         // In dark theme the light posters move to the theme's dark containers instead of glowing pastel grounds.
-        darkTheme -> {
+        // High-contrast dark schemes have light containers, so those keep the light poster.
+        darkTheme && container.luminance() < 0.5f -> {
             WrappedPalette(container, onContainer, accent, accent, deep, onContainer, container, deep, accent)
         }
 
@@ -225,12 +217,7 @@ internal fun WrappedBackdrop(
     modifier: Modifier = Modifier,
 ) {
     val palettes = chapters.map { wrappedPalette(it) }
-    val drift: State<Float>? =
-        if (motionEnabled) {
-            rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)))
-        } else {
-            null
-        }
+    val drift = rememberDecorativeAnimationPhase(cycleMillis = 60_000, running = motionEnabled)
     Canvas(modifier) {
         val raw = position().coerceIn(0f, palettes.lastIndex.toFloat())
         val progress = if (motionEnabled) raw else raw.roundToInt().toFloat()
@@ -241,7 +228,7 @@ internal fun WrappedBackdrop(
         val glow = lerp(palettes[index].glow, palettes[next].glow, fraction)
         val light = background.luminance() > 0.5f
         drawRect(background)
-        val turn = (drift?.value ?: 0f) * 2f * PI.toFloat()
+        val turn = drift.value * 2f * PI.toFloat()
         val span = maxOf(size.width, size.height)
         repeat(3) { pool ->
             // Whole turns per cycle keep the loop seamless; each pool moves at its own pace.
@@ -282,13 +269,7 @@ internal fun Modifier.wrappedPattern(
     bleed: Dp = 24.dp,
     bottomBleed: Dp = 64.dp,
 ): Modifier {
-    val phase: State<Float>? =
-        if (motionEnabled) {
-            rememberInfiniteTransition()
-                .animateFloat(0f, 1f, infiniteRepeatable(tween(pattern.periodMillis, easing = LinearEasing)))
-        } else {
-            null
-        }
+    val phase = rememberDecorativeAnimationPhase(cycleMillis = pattern.periodMillis, running = motionEnabled)
     return drawBehind {
         val edge = bleed.toPx()
         val bottom = size.height + bottomBleed.toPx()
@@ -299,7 +280,7 @@ internal fun Modifier.wrappedPattern(
         drawContext.canvas.saveLayer(area, Paint())
         clipRect(area.left, area.top, area.right, area.bottom) {
             val swipe = if (motionEnabled) spin() else 0f
-            drawWrappedPattern(pattern, palette, phase?.value ?: 0f, swipe, edge, bottomBleed.toPx())
+            drawWrappedPattern(pattern, palette, phase.value, swipe, edge, bottomBleed.toPx())
         }
         drawRect(
             Brush.verticalGradient(
@@ -493,86 +474,42 @@ internal fun Modifier.wrappedEntrance(
     }
 }
 
-/**
- * One Google Sans Flex instance; the bundled file fixes optical size, so only these axes vary. Its internal family
- * name is changed because some Android ROMs swap any font named Google Sans for their system font.
- */
-@Composable
-private fun flexFont(
-    weight: Int,
-    width: Float = 100f,
-    round: Float = 0f,
-) = Font(
-    Res.font.wrapped_flex,
-    FontWeight(weight),
-    variationSettings =
-        FontVariation.Settings(
-            FontVariation.weight(weight),
-            FontVariation.width(width),
-            FontVariation.Setting("ROND", round),
-        ),
-)
-
-private val WrappedWeights = listOf(400, 500, 600, 700, 800, 900)
-
-/** Google Sans Flex for every text role inside Wrapped, in place of the app's system font. */
 @Composable
 internal fun wrappedTypography(): Typography {
-    val text = FontFamily(WrappedWeights.map { flexFont(it) })
-    val display = FontFamily(WrappedWeights.map { flexFont(it, width = 104f, round = 40f) })
     val base = MaterialTheme.typography
-    return remember(base, text, display) {
+    return remember(base) {
         base.copy(
-            displayLarge = base.displayLarge.copy(fontFamily = display),
-            displayMedium = base.displayMedium.copy(fontFamily = display),
-            displaySmall = base.displaySmall.copy(fontFamily = display),
-            headlineLarge = base.headlineLarge.copy(fontFamily = display),
-            headlineMedium = base.headlineMedium.copy(fontFamily = display),
-            headlineSmall = base.headlineSmall.copy(fontFamily = display),
-            titleLarge = base.titleLarge.copy(fontFamily = text),
-            titleMedium = base.titleMedium.copy(fontFamily = text),
-            titleSmall = base.titleSmall.copy(fontFamily = text),
-            bodyLarge = base.bodyLarge.copy(fontFamily = text),
-            bodyMedium = base.bodyMedium.copy(fontFamily = text),
-            bodySmall = base.bodySmall.copy(fontFamily = text),
-            labelLarge = base.labelLarge.copy(fontFamily = text),
-            labelMedium = base.labelMedium.copy(fontFamily = text),
-            labelSmall = base.labelSmall.copy(fontFamily = text),
-            // Emphasized roles go heavy and wide, which is where Wrapped and its share image get their voice.
-            displayLargeEmphasized = base.displayLarge.copy(fontFamily = display, fontWeight = FontWeight.Black),
-            displayMediumEmphasized = base.displayMedium.copy(fontFamily = display, fontWeight = FontWeight.Black),
-            displaySmallEmphasized = base.displaySmall.copy(fontFamily = display, fontWeight = FontWeight.Black),
-            headlineLargeEmphasized = base.headlineLarge.copy(fontFamily = display, fontWeight = FontWeight.Black),
-            headlineMediumEmphasized = base.headlineMedium.copy(fontFamily = display, fontWeight = FontWeight.Black),
-            headlineSmallEmphasized = base.headlineSmall.copy(fontFamily = display, fontWeight = FontWeight.ExtraBold),
-            titleLargeEmphasized = base.titleLarge.copy(fontFamily = display, fontWeight = FontWeight.ExtraBold),
-            titleMediumEmphasized = base.titleMedium.copy(fontFamily = display, fontWeight = FontWeight.ExtraBold),
-            titleSmallEmphasized = base.titleSmall.copy(fontFamily = display, fontWeight = FontWeight.ExtraBold),
-            bodyLargeEmphasized = base.bodyLarge.copy(fontFamily = text, fontWeight = FontWeight.Bold),
-            bodyMediumEmphasized = base.bodyMedium.copy(fontFamily = text, fontWeight = FontWeight.Bold),
-            bodySmallEmphasized = base.bodySmall.copy(fontFamily = text, fontWeight = FontWeight.Bold),
-            labelLargeEmphasized = base.labelLarge.copy(fontFamily = text, fontWeight = FontWeight.Bold),
-            labelMediumEmphasized = base.labelMedium.copy(fontFamily = text, fontWeight = FontWeight.Bold),
-            labelSmallEmphasized = base.labelSmall.copy(fontFamily = text, fontWeight = FontWeight.Bold),
+            displayLargeEmphasized = base.displayLarge.copy(fontWeight = FontWeight.Black),
+            displayMediumEmphasized = base.displayMedium.copy(fontWeight = FontWeight.Black),
+            displaySmallEmphasized = base.displaySmall.copy(fontWeight = FontWeight.Black),
+            headlineLargeEmphasized = base.headlineLarge.copy(fontWeight = FontWeight.Black),
+            headlineMediumEmphasized = base.headlineMedium.copy(fontWeight = FontWeight.Black),
+            headlineSmallEmphasized = base.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+            titleLargeEmphasized = base.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+            titleMediumEmphasized = base.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+            titleSmallEmphasized = base.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+            bodyLargeEmphasized = base.bodyLarge.copy(fontWeight = FontWeight.Bold),
+            bodyMediumEmphasized = base.bodyMedium.copy(fontWeight = FontWeight.Bold),
+            bodySmallEmphasized = base.bodySmall.copy(fontWeight = FontWeight.Bold),
+            labelLargeEmphasized = base.labelLarge.copy(fontWeight = FontWeight.Bold),
+            labelMediumEmphasized = base.labelMedium.copy(fontWeight = FontWeight.Bold),
+            labelSmallEmphasized = base.labelSmall.copy(fontWeight = FontWeight.Bold),
         )
     }
 }
 
-/** Wide, heavy Google Sans Flex for short titles outside the posters. */
 @Composable
 internal fun wrappedTitleStyle(): TextStyle =
-    TextStyle(fontFamily = FontFamily(flexFont(900, width = 104f, round = 40f)), fontSize = 24.sp, lineHeight = 28.sp)
+    MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black, fontSize = 24.sp, lineHeight = 28.sp)
 
-/** Condensed, heavy Google Sans Flex for stickers and short labels. */
 @Composable
 internal fun wrappedLabelStyle(): TextStyle =
-    TextStyle(fontFamily = FontFamily(flexFont(800, width = 88f)), fontSize = 22.sp, lineHeight = 26.sp)
+    MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, lineHeight = 26.sp)
 
-/** Tabular Google Sans Flex for counts, ranks and stat pills. */
 @Composable
 internal fun wrappedNumberStyle(): TextStyle =
-    TextStyle(
-        fontFamily = FontFamily(flexFont(700)),
+    MaterialTheme.typography.bodyLarge.copy(
+        fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         lineHeight = 20.sp,
         fontFeatureSettings = "tnum",
@@ -581,10 +518,6 @@ internal fun wrappedNumberStyle(): TextStyle =
 @Composable
 internal expect fun WrappedStatusBarAppearance(lightBackground: Boolean)
 
-/**
- * Poster headline in Google Sans Flex. As it enters, its weight and width spring from regular past their
- * final values and settle, so the letters visibly flex into place.
- */
 @Composable
 internal fun WrappedHeadline(
     text: String,
@@ -597,36 +530,39 @@ internal fun WrappedHeadline(
     visible: Boolean = true,
     motionEnabled: Boolean = false,
 ) {
-    val flex = rememberWrappedReveal(visible, motionEnabled, 60, Spring.StiffnessLow, 0.32f)
-    // Font variations are cached per instance, so step the axes instead of building a face every frame.
-    val weight = (400 + 520 * flex.value).coerceIn(400f, 1000f).let { (it / 40f).roundToInt() * 40 }
-    val width = (84f + 24f * flex.value).coerceIn(75f, 125f).let { (it / 4f).roundToInt() * 4f }
+    val reveal = rememberWrappedReveal(visible, motionEnabled, 60, Spring.StiffnessLow, 0.32f)
     val finalStyle =
-        TextStyle(
-            fontFamily = FontFamily(flexFont(920, width = 108f, round = 40f)),
+        MaterialTheme.typography.displayLarge.copy(
+            fontWeight = FontWeight.Black,
             lineHeight = 1.0.em,
             letterSpacing = (-0.02).em,
             fontFeatureSettings = "tnum",
             textAlign = textAlign,
         )
-    val style = finalStyle.copy(fontFamily = FontFamily(flexFont(weight, width = width, round = 40f)))
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         // A small margin keeps rounding in the text layout from tipping an exact fit into an ellipsis.
         val room = (constraints.maxWidth * 0.96f).toInt()
-        val (lines, size) =
-            remember(text, finalStyle, maxFontSize, minFontSize, room, maxLines) {
-                fun width(value: String) =
-                    measurer.measure(value, finalStyle.copy(fontSize = maxFontSize), softWrap = false, maxLines = 1).size.width
+        val (lines, size, pivot) =
+            remember(measurer, text, finalStyle, maxFontSize, minFontSize, room, maxLines) {
+                fun measure(value: String) =
+                    measurer.measure(value, finalStyle.copy(fontSize = maxFontSize), softWrap = false, maxLines = 1)
 
                 fun fit(width: Int) = if (width > room && room > 0) maxFontSize.value * room / width else maxFontSize.value
-                val single = fit(width(text))
+                val headline = measure(text)
+                val pivot =
+                    when {
+                        textAlign == TextAlign.Center -> 0.5f
+                        text.isNotEmpty() && headline.getParagraphDirection(0) == ResolvedTextDirection.Rtl -> 1f
+                        else -> 0f
+                    }
+                val single = fit(headline.size.width)
                 // One line reads best; a second line is used only when one line would shrink the text too far.
                 if (maxLines == 1 || single >= maxOf(minFontSize.value, maxFontSize.value * 0.4f)) {
-                    1 to single
+                    Triple(1, single, pivot)
                 } else {
                     // Never split a word: the widest word sets the ceiling. Then shrink until the whole title fits the lines.
-                    var size = fit(text.split(' ').filter { it.isNotEmpty() }.maxOfOrNull { width(it) } ?: 0)
+                    var size = fit(text.split(' ').filter { it.isNotEmpty() }.maxOfOrNull { measure(it).size.width } ?: 0)
                     while (size > minFontSize.value &&
                         measurer
                             .measure(
@@ -638,15 +574,18 @@ internal fun WrappedHeadline(
                     ) {
                         size -= 2f
                     }
-                    maxLines to size
+                    Triple(maxLines, size, pivot)
                 }
             }
-        // Sizes are measured at the heaviest, widest setting, so the lighter frames of the entrance always fit.
+        // Animate the measured headline without laying out the text on every frame.
         Text(
             text,
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().graphicsLayer {
+                transformOrigin = TransformOrigin(pivot, 0.5f)
+                scaleX = (0.8f + reveal.value * 0.2f).coerceAtMost(1.04f)
+            },
             color = palette.fill,
-            style = style.copy(fontSize = maxOf(size, minFontSize.value).sp),
+            style = finalStyle.copy(fontSize = maxOf(size, minFontSize.value).sp),
             maxLines = lines,
             overflow = TextOverflow.Ellipsis,
         )
@@ -815,12 +754,7 @@ internal fun WrappedShapedArtwork(
 ) {
     val morph = remember(polygon) { Morph(MaterialShapes.Circle, polygon) }
     val reveal = rememberWrappedReveal(visible, motionEnabled, delayMillis, Spring.StiffnessLow, 0.48f)
-    val turn: State<Float>? =
-        if (motionEnabled && turnMillis > 0) {
-            rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(turnMillis, easing = LinearEasing)))
-        } else {
-            null
-        }
+    val turn = rememberDecorativeAnimationPhase(cycleMillis = turnMillis, running = visible && motionEnabled && turnMillis > 0)
     val poke = remember { Animatable(0f) }
     val squish = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
@@ -856,7 +790,7 @@ internal fun WrappedShapedArtwork(
                 rotationZ = tilt - 50f * (1f - v)
                 alpha = (v * 3f).coerceIn(0f, 1f)
             }.graphicsLayer {
-                shape = WrappedMorphShape(morph, reveal.value, (turn?.value ?: 0f) + poke.value)
+                shape = WrappedMorphShape(morph, reveal.value, turn.value * 360f + poke.value)
                 clip = true
             }.background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center,
@@ -879,12 +813,7 @@ internal fun WrappedRankBadge(
     modifier: Modifier = Modifier,
 ) {
     val reveal = rememberWrappedReveal(visible, motionEnabled, 520, Spring.StiffnessMedium, 0.4f)
-    val turn: State<Float>? =
-        if (motionEnabled) {
-            rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(14_000, easing = LinearEasing)))
-        } else {
-            null
-        }
+    val turn = rememberDecorativeAnimationPhase(cycleMillis = 14_000, running = visible && motionEnabled)
     val morph = remember { Morph(MaterialShapes.SoftBurst, MaterialShapes.SoftBurst) }
     Box(
         modifier
@@ -893,7 +822,7 @@ internal fun WrappedRankBadge(
                 scaleY = reveal.value
                 rotationZ = -12f
             }.graphicsLayer {
-                shape = WrappedMorphShape(morph, 1f, turn?.value ?: 0f)
+                shape = WrappedMorphShape(morph, 1f, turn.value * 360f)
                 clip = true
             }.background(palette.sticker),
         contentAlignment = Alignment.Center,
@@ -901,7 +830,12 @@ internal fun WrappedRankBadge(
         Text(
             rank,
             color = palette.onSticker,
-            style = TextStyle(fontFamily = FontFamily(flexFont(900, width = 104f)), fontSize = 34.sp),
+            style =
+                TextStyle(
+                    fontFamily = MaterialTheme.typography.headlineLarge.fontFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 34.sp,
+                ),
             maxLines = 1,
         )
     }

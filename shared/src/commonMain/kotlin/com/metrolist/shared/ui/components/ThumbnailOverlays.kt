@@ -7,7 +7,6 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,9 +27,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -49,6 +50,9 @@ import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.queue_current_paused
@@ -68,6 +72,8 @@ internal const val OVERLAY_SCRIM_ALPHA = 0.6f
 
 internal const val ACTIVE_THUMBNAIL_SCRIM_ALPHA = 0.6f
 
+private val ZeroFloatState: State<Float> = mutableFloatStateOf(0f)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun currentSongArtworkShape(): Shape =
@@ -86,12 +92,23 @@ fun animatedCurrentSongArtworkShape(
     if (!Settings.shared.spinningNowPlayingArtwork || !Settings.shared.uiEnhancements) {
         return inactiveShape
     }
-    val progress by animateFloatAsState(
-        targetValue = if (isCurrent) 1f else 0f,
-        animationSpec = if (rememberReducedMotion()) snap() else MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "currentSongArtworkShape",
-    )
+    val initialCurrent = remember { isCurrent }
+    var hasBeenCurrent by remember { mutableStateOf(initialCurrent) }
+    if (isCurrent) hasBeenCurrent = true
+    if (!hasBeenCurrent) return inactiveShape
+    val reducedMotion = rememberReducedMotion()
+    val spec = if (reducedMotion) snap() else MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val progressState = remember { Animatable(if (initialCurrent) 1f else 0f) }
+    LaunchedEffect(isCurrent, spec) {
+        val target = if (isCurrent) 1f else 0f
+        if (progressState.value != target) {
+            progressState.animateTo(target, spec)
+        }
+    }
+    val progress = progressState.value
+    if (progress <= 0f) return inactiveShape
     val currentShape = currentSongArtworkShape()
+    if (progress >= 1f) return currentShape
     return remember(progress, inactiveShape, currentShape) {
         object : Shape {
             override fun createOutline(
@@ -130,10 +147,20 @@ internal fun rememberArtworkShapeRotation(
     spinning: Boolean,
     motionEnabled: Boolean,
 ): State<Float> {
+    var hasAnimated by remember { mutableStateOf(spinning && motionEnabled) }
+    if (spinning && motionEnabled) hasAnimated = true
+    if (!hasAnimated) return ZeroFloatState
     val angle = remember { Animatable(0f) }
     val motionScheme = MaterialTheme.motionScheme
     val visualWork = LocalVisualWorkActive.current
-    LaunchedEffect(spinning, motionEnabled, motionScheme, visualWork) {
+    val frameInterval = maxOf(50.milliseconds, LocalDecorativeAnimationInterval.current)
+    // Steps no longer wait on the frame clock, which was what paused them on Android once stopped.
+    val started =
+        LocalLifecycleOwner.current.lifecycle
+            .currentStateAsState()
+            .value
+            .isAtLeast(Lifecycle.State.STARTED)
+    LaunchedEffect(spinning, motionEnabled, motionScheme, visualWork, frameInterval, started) {
         if (!motionEnabled) {
             angle.snapTo(0f)
             return@LaunchedEffect
@@ -149,13 +176,15 @@ internal fun rememberArtworkShapeRotation(
             return@LaunchedEffect
         }
         visualWork.collectLatest { visible ->
-            if (!visible) return@collectLatest
+            if (!visible || !started) return@collectLatest
             // Stepped on the shared playback clock: a display-rate spin repaints the whole queue
             // list, including its shader blur, on every frame.
-            val origin = withFrameMillis { it } - (angle.value % 360f / 360f * CURRENT_SONG_ARTWORK_ROTATION_CYCLE_MILLIS).toLong()
+            val origin =
+                playbackAnimationOrigin.elapsedNow().inWholeMilliseconds -
+                    (angle.value % 360f / 360f * CURRENT_SONG_ARTWORK_ROTATION_CYCLE_MILLIS).toLong()
             var frameMillis = 0L
             while (true) {
-                withPlaybackAnimationFrame(50.milliseconds) { frameMillis = it }
+                withPlaybackAnimationFrame(frameInterval) { frameMillis = it }
                 angle.snapTo(
                     (frameMillis - origin).mod(CURRENT_SONG_ARTWORK_ROTATION_CYCLE_MILLIS) * 360f /
                         CURRENT_SONG_ARTWORK_ROTATION_CYCLE_MILLIS,
@@ -171,6 +200,9 @@ fun rememberCurrentSongArtworkRotation(
     isCurrent: Boolean,
     isPlaying: Boolean,
 ): State<Float> {
+    var hasBeenCurrent by remember { mutableStateOf(isCurrent) }
+    if (isCurrent) hasBeenCurrent = true
+    if (!hasBeenCurrent) return ZeroFloatState
     val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
     val spinningEnabled = Settings.shared.spinningNowPlayingArtwork && Settings.shared.uiEnhancements
     return rememberArtworkShapeRotation(

@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,7 +41,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -57,7 +55,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -92,6 +89,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -109,9 +107,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.playlistimport.PlaylistImportProgressIndicator
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SurfaceCardStyle
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.CollapsingTopAppBar
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SwipeBackLayout
@@ -122,8 +122,12 @@ import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
+import com.metrolist.shared.ui.navigation.AdaptivePanes
+import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
+import com.metrolist.shared.ui.navigation.rememberHingeSplitState
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
+import com.metrolist.shared.ui.navigation.widthBreakpoint
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.cornerScaledDp
 import com.metrolist.shared.ui.utils.DragScrollableColumn
@@ -225,93 +229,106 @@ internal fun SharedSettingsRegistryScreen(
     }
 
     var containerWidth by remember { mutableIntStateOf(0) }
+    val hingeSplit = rememberHingeSplitState()
     val expanded =
-        !host.singlePane && with(LocalDensity.current) { containerWidth.toDp() >= 840.dp }
+        !host.singlePane &&
+            (
+                with(LocalDensity.current) { containerWidth.toDp() }.widthBreakpoint >= AdaptiveWidthBreakpoint.EXPANDED ||
+                    hingeSplit.splitsPanes
+            )
     Box(
         modifier =
             modifier
                 .fillMaxSize()
-                .onSizeChanged { containerWidth = it.width },
+                .onSizeChanged { containerWidth = it.width }
+                .then(hingeSplit.modifier),
     ) {
         val previousPageId = pageStack.dropLast(1).lastOrNull()?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
         if (expanded) {
             val detailPageId = selectedPageId ?: registry.pages.firstOrNull { !it.custom }?.id
-            Row(
+            AdaptivePanes(
                 modifier =
                     Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.surface)
                         .windowInsetsPadding(WindowInsets.safeDrawing),
-            ) {
-                SettingsNavigationPane(
-                    registry = registry,
-                    selectedPageId = registry.pages.firstOrNull { it.id.name == pageStack.firstOrNull() }?.id ?: detailPageId,
-                    bottomContentPadding = host.bottomContentPadding,
-                    onPageSelected = { openPage(it) },
-                    onSearchResultSelected = { pageId, itemId ->
-                        openPage(pageId, highlightedId = itemId)
-                    },
-                    modifier = Modifier.width(360.dp).fillMaxHeight(),
-                )
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxHeight().padding(end = 12.dp, bottom = 12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(80.dp).padding(start = 32.dp, end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                spacing = 0.dp,
+                firstPane = {
+                    SettingsNavigationPane(
+                        registry = registry,
+                        selectedPageId = registry.pages.firstOrNull { it.id.name == pageStack.firstOrNull() }?.id ?: detailPageId,
+                        bottomContentPadding = host.bottomContentPadding,
+                        onPageSelected = { openPage(it) },
+                        onSearchResultSelected = { pageId, itemId ->
+                            openPage(pageId, highlightedId = itemId)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                },
+                secondPane = {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(end = 12.dp, bottom = 12.dp),
                     ) {
-                        if (canNavigateBackFromSettings(pageStack, expanded = true)) {
-                            IconButton(onClick = ::closePage, shapes = IconButtonDefaults.shapes()) {
-                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(80.dp).padding(start = 32.dp, end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (canNavigateBackFromSettings(pageStack, expanded = true)) {
+                                IconButton(onClick = ::closePage, shapes = IconButtonDefaults.shapes()) {
+                                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                                }
+                            }
+                            AnimatedContent(
+                                targetState = detailPageId,
+                                transitionSpec = { navigationMotion.transition() },
+                                contentAlignment = Alignment.CenterStart,
+                                label = "desktopSettingsTitle",
+                                modifier = Modifier.weight(1f),
+                            ) { pageId ->
+                                Text(
+                                    text = pageId?.let(registry::get)?.title.orEmpty(),
+                                    style = MaterialTheme.typography.headlineMediumEmphasized,
+                                    maxLines = 1,
+                                    modifier = Modifier.singleLineMarquee(),
+                                )
+                            }
+                            if (host.platform == SettingsPlatform.DESKTOP) {
+                                PlaylistImportProgressIndicator()
+                            }
+                            IconButton(onClick = host.onClose, shapes = IconButtonDefaults.shapes()) {
+                                Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
                             }
                         }
-                        AnimatedContent(
-                            targetState = detailPageId,
-                            transitionSpec = { navigationMotion.transition() },
-                            contentAlignment = Alignment.CenterStart,
-                            label = "desktopSettingsTitle",
-                            modifier = Modifier.weight(1f),
-                        ) { pageId ->
-                            Text(
-                                text = pageId?.let(registry::get)?.title.orEmpty(),
-                                style = MaterialTheme.typography.headlineMediumEmphasized,
-                                maxLines = 1,
-                                modifier = Modifier.singleLineMarquee(),
-                            )
-                        }
-                        IconButton(onClick = host.onClose, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
-                        PredictiveNavigationContent(
-                            targetState = detailPageId,
-                            previousState = previousPageId ?: registry.pages.firstOrNull { !it.custom }?.id,
-                            backEnabled = canNavigateBackFromSettings(pageStack, expanded = true),
-                            onBack = ::closePage,
-                            modifier = Modifier.fillMaxSize(),
-                        ) { pageId ->
-                            Box(Modifier.fillMaxSize()) {
-                                pageId?.let(registry::get)?.let { page ->
-                                    SettingsDetailPane(
-                                        page = page,
-                                        listState = pageListStates.getValue(page.id),
-                                        host = host,
-                                        onBack = ::closePage,
-                                        highlightedItemId = highlightedItemId,
-                                        onNavigate = { openPage(it, parentPageId = page.id) },
-                                        onSettingValueChanged = { settingsRevision++ },
-                                    )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            shape = RoundedCornerShape(28.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            PredictiveNavigationContent(
+                                targetState = detailPageId,
+                                previousState = previousPageId ?: registry.pages.firstOrNull { !it.custom }?.id,
+                                backEnabled = canNavigateBackFromSettings(pageStack, expanded = true),
+                                onBack = ::closePage,
+                                modifier = Modifier.fillMaxSize(),
+                            ) { pageId ->
+                                Box(Modifier.fillMaxSize()) {
+                                    pageId?.let(registry::get)?.let { page ->
+                                        SettingsDetailPane(
+                                            page = page,
+                                            listState = pageListStates.getValue(page.id),
+                                            host = host,
+                                            onBack = ::closePage,
+                                            highlightedItemId = highlightedItemId,
+                                            onNavigate = { openPage(it, parentPageId = page.id) },
+                                            onSettingValueChanged = { settingsRevision++ },
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            }
+                },
+            )
         } else {
             val compactContent: @Composable (SettingsPageId?, String?) -> Unit = { pageId, itemId ->
                 if (pageId == null) {
@@ -337,6 +354,7 @@ internal fun SharedSettingsRegistryScreen(
                             onNavigate = { openPage(it, parentPageId = page.id) },
                             onSettingValueChanged = { settingsRevision++ },
                             onRefresh = host.pageRefresh(page.id),
+                            platform = host.platform,
                         )
                     }
                 }
@@ -384,23 +402,8 @@ private fun CompactSettingsHome(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    when {
-                        host.title != null -> {
-                            Text(host.title, fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight)
-                        }
-
-                        host.platform != SettingsPlatform.DESKTOP -> {
-                            Text(
-                                stringResource(Res.string.settings),
-                                fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight,
-                            )
-                        }
-
-                        else -> {}
-                    }
-                },
+            CollapsingTopAppBar(
+                title = host.title ?: stringResource(Res.string.settings).takeUnless { host.platform == SettingsPlatform.DESKTOP },
                 navigationIcon = {
                     if (host.platform != SettingsPlatform.DESKTOP) {
                         IconButton(
@@ -417,6 +420,7 @@ private fun CompactSettingsHome(
                 },
                 actions = {
                     if (host.platform == SettingsPlatform.DESKTOP) {
+                        PlaylistImportProgressIndicator()
                         IconButton(onClick = host.onClose, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
                         }
@@ -478,6 +482,7 @@ private fun CompactSettingsDetail(
     onNavigate: (SettingsPageId) -> Unit,
     onSettingValueChanged: () -> Unit,
     onRefresh: (() -> Unit)? = null,
+    platform: SettingsPlatform? = null,
 ) {
     val isTv = LocalIsTv.current
     val contentFocusRequester = remember { FocusRequester() }
@@ -486,8 +491,8 @@ private fun CompactSettingsDetail(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(page.title, fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight) },
+            CollapsingTopAppBar(
+                title = page.title,
                 navigationIcon = {
                     IconButton(
                         onClick = onBack,
@@ -498,6 +503,11 @@ private fun CompactSettingsDetail(
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                    }
+                },
+                actions = {
+                    if (platform == SettingsPlatform.DESKTOP) {
+                        PlaylistImportProgressIndicator()
                     }
                 },
                 colors =
@@ -1436,7 +1446,7 @@ private fun SettingsItemRow(
                                     titleColor.copy(alpha = 0.38f)
                                 },
                             textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(max = 128.dp),
+                            modifier = Modifier.settingsValueWidth(),
                         )
                         Spacer(Modifier.width(8.dp))
                     }
@@ -1463,7 +1473,7 @@ private fun SettingsItemRow(
                             style = MaterialTheme.typography.labelLarge,
                             color = valueColor,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(max = 128.dp),
+                            modifier = Modifier.settingsValueWidth(),
                         )
                         Spacer(Modifier.width(8.dp))
                     }
@@ -1477,7 +1487,7 @@ private fun SettingsItemRow(
                             style = MaterialTheme.typography.labelLarge,
                             color = valueColor,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(max = 128.dp),
+                            modifier = Modifier.settingsValueWidth(),
                         )
                     }
                 }
@@ -1563,3 +1573,12 @@ internal fun connectedShape(
     bottomStart = if (last) outer else inner,
     bottomEnd = if (last) outer else inner,
 )
+
+// Value labels are measured before the weighted title, so cap them to a share of the row to keep titles readable at high density.
+private fun Modifier.settingsValueWidth() =
+    layout { measurable, constraints ->
+        val cap = 128.dp.roundToPx()
+        val maxWidth = if (constraints.hasBoundedWidth) minOf(cap, (constraints.maxWidth * 0.4f).toInt()) else cap
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = maxWidth))
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }

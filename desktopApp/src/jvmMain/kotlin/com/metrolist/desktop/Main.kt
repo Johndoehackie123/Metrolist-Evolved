@@ -14,6 +14,7 @@
 
 package com.metrolist.desktop
 
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +45,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +62,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -68,13 +70,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -93,6 +96,7 @@ import com.metrolist.desktop.di.composeStateModule
 import com.metrolist.desktop.history.HistoryRepository
 import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.input.desktopScrollConfig
+import com.metrolist.desktop.input.desktopSmoothWheelStep
 import com.metrolist.desktop.input.initializeLinuxX11Threading
 import com.metrolist.desktop.state.DesktopLocaleManager
 import com.metrolist.desktop.state.app.AppState
@@ -138,12 +142,15 @@ import com.metrolist.desktop.utils.DesktopNativeCrashRecovery
 import com.metrolist.desktop.utils.DesktopSingleInstance
 import com.metrolist.desktop.utils.DesktopStartup
 import com.metrolist.desktop.utils.DesktopUrlHandler
+import com.metrolist.desktop.utils.MINIMIZED_ARGUMENT
+import com.metrolist.desktop.utils.MacDockIcon
 import com.metrolist.desktop.utils.MatugenColors
 import com.metrolist.desktop.utils.NativeMemoryTrimmer
 import com.metrolist.desktop.utils.STOP_OMARCHY_URL
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.desktop.utils.SystemMediaManager
+import com.metrolist.desktop.utils.TaskbarProgressManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowsAppIdentity
@@ -151,14 +158,18 @@ import com.metrolist.desktop.utils.allowMainQueueInAwtRunLoop
 import com.metrolist.desktop.utils.configureDesktopJvmErrorFile
 import com.metrolist.desktop.utils.configureLinuxWebKitRenderer
 import com.metrolist.desktop.utils.desktopRenderApiOverride
+import com.metrolist.desktop.utils.desktopRestartCommand
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
 import com.metrolist.desktop.utils.isOmarchy
 import com.metrolist.desktop.utils.openStopOmarchy
+import com.metrolist.desktop.utils.prepareDesktopRelaunch
+import com.metrolist.desktop.window.DesktopContentVisibility
 import com.metrolist.desktop.window.DesktopWindow
 import com.metrolist.desktop.window.DesktopWindowScope
 import com.metrolist.desktop.window.IconResources
 import com.metrolist.desktop.window.LinuxWindowFrame
 import com.metrolist.desktop.window.WindowFrame
+import com.metrolist.desktop.window.WindowFrameStyle
 import com.metrolist.desktop.window.WindowVisibility
 import com.metrolist.desktop.window.asComposeFrameWindowScope
 import com.metrolist.desktop.window.desktopApplication
@@ -181,6 +192,8 @@ import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.continue_playback_message
+import com.metrolist.shared.generated.resources.continue_playback_title
 import com.metrolist.shared.generated.resources.copy
 import com.metrolist.shared.generated.resources.desktop_display_unavailable
 import com.metrolist.shared.generated.resources.desktop_omarchy_unsupported
@@ -188,22 +201,27 @@ import com.metrolist.shared.generated.resources.desktop_platform_unsupported
 import com.metrolist.shared.generated.resources.lastfm_session_expired_description
 import com.metrolist.shared.generated.resources.lastfm_session_expired_title
 import com.metrolist.shared.generated.resources.learn_more
-import com.metrolist.shared.generated.resources.liked_songs
+import com.metrolist.shared.generated.resources.logo_foreground
 import com.metrolist.shared.generated.resources.ok
+import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playback_error
 import com.metrolist.shared.generated.resources.technical_information
 import com.metrolist.shared.generated.resources.window_title_now_playing
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
+import com.metrolist.shared.network.WindowsTrustStore
+import com.metrolist.shared.playlist.PendingPlaylistAdds
+import com.metrolist.shared.remoteapi.RemoteApiHost
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.awaitDesktopCredentialChanges
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.defaultOpenTabScreen
 import com.metrolist.shared.settings.desktopDefaultOpenTab
-import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.settings.flushDesktopCredentialWarnings
 import com.metrolist.shared.settings.flushDesktopSettings
 import com.metrolist.shared.settings.recoverDesktopCredentials
@@ -222,6 +240,8 @@ import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
+import com.metrolist.shared.ui.components.PlaylistSaveFeedback
+import com.metrolist.shared.ui.components.PlaylistSnackbarHost
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.crash.CrashLogsScreen
 import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
@@ -234,13 +254,16 @@ import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.screens.SupportPrompt
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
+import com.metrolist.shared.ui.utils.LocalSmoothWheelStep
 import com.metrolist.shared.ui.utils.desktopMouseScrollFactors
 import com.metrolist.shared.ui.utils.softwareRendering
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.OsUtil
+import com.metrolist.shared.utils.PortableMode
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.utils.isCrashReportingAvailable
 import com.metrolist.shared.youtube.di.sharedModule
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -248,12 +271,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.skiko.GraphicsApi
 import org.koin.core.context.GlobalContext
@@ -266,6 +292,8 @@ import java.awt.Frame
 import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
 import java.awt.desktop.AppReopenedListener
+import java.awt.event.HierarchyEvent
+import java.awt.event.HierarchyListener
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
@@ -277,12 +305,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.imageio.ImageIO
 import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
+import kotlin.coroutines.resume
 import kotlin.system.exitProcess
 import java.awt.Color as AwtColor
 
 @Composable
 fun DesktopWindowScope.App(
     navigator: Navigator,
+    playbackController: DesktopPlaybackController,
     onMaximized: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
     checkDarkMode: (Boolean) -> Unit,
@@ -293,7 +323,6 @@ fun DesktopWindowScope.App(
         AppState.bindClipboard(clipboard)
         onDispose { AppState.unbindClipboard(clipboard) }
     }
-    val playbackController = remember { DesktopPlaybackController(AppState.scope) }
     val downloadStates = LibraryState.downloadStates
     val downloadedSongIds = remember(downloadStates) { downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys }
     NavigationContentProvider(
@@ -303,6 +332,7 @@ fun DesktopWindowScope.App(
         LocalDownloadedSongIds provides downloadedSongIds,
         LocalMouseScrollFactors provides desktopMouseScrollFactors(LocalDensity.current),
         desktopScrollConfig(),
+        LocalSmoothWheelStep provides desktopSmoothWheelStep(),
     ) {
         AppContent(navigator, onMaximized, toggleWindowFullscreen, checkDarkMode, isLinux)
     }
@@ -318,8 +348,13 @@ private fun DesktopWindowScope.AppContent(
 ) {
     MetrolistTheme {
         val colorScheme = MaterialTheme.colorScheme
-        WindowsWindowBackground(colorScheme.background)
+        ThemeWindowBackground(colorScheme.background)
         val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded
+        val playerVisibility = remember { MutableTransitionState(isExpandedPlayerVisible) }
+        playerVisibility.targetState = isExpandedPlayerVisible
+        val playerObscuresContent = isExpandedPlayerVisible && playerVisibility.currentState && playerVisibility.isIdle
+        var settingsFullyVisible by remember { mutableStateOf(false) }
+        val settingsObscuresContent = UiState.showSettings && settingsFullyVisible
         checkDarkMode(
             if (isExpandedPlayerVisible && !UiState.showSettings && !UiState.isRefreshingApp) {
                 Settings.shared.playerBackgroundStyle != PlayerBackgroundStyle.SOLID || !colorScheme.surfaceContainer.isLight()
@@ -385,8 +420,10 @@ private fun DesktopWindowScope.AppContent(
         LaunchedEffect(isExpandedPlayerVisible) {
             if (!isExpandedPlayerVisible && !UiState.showFloatingSearch) rootFocusRequester.requestFocus()
         }
+        // macOS rounds the window frame itself when it draws the title bar, so clipping the content
+        // there only exposes the stock light layer in the corner.
         val windowCornerRadius =
-            if (OsUtil.isMac && !UiState.isMaximized) {
+            if (OsUtil.isMac && !Settings.shared.enableSystemWindowFrame && !UiState.isMaximized) {
                 10.dp
             } else {
                 0.dp
@@ -417,7 +454,7 @@ private fun DesktopWindowScope.AppContent(
                     .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
             LastFmArtistBrowserHost(lastFmBrowser)
-            DesktopPageBoundTokenHost(GlobalContext.get().get<DesktopPageBoundTokenRuntime>())
+            if (!OsUtil.isWindows) DesktopPageBoundTokenHost(GlobalContext.get().get<DesktopPageBoundTokenRuntime>())
             if (UiState.showIntegrationsSettings) {
                 IntegrationsOverlay(colorScheme)
             }
@@ -426,7 +463,7 @@ private fun DesktopWindowScope.AppContent(
             }
             if (UiState.showCrashLogs) {
                 LaunchedEffect(Unit) {
-                    recoveryReportId?.let { id -> runCatching { DesktopCrashRecovery.store.acknowledge(id) } }
+                    recoveryReportId?.let { id -> val _ = runCatching { DesktopCrashRecovery.store.acknowledge(id) } }
                     recoveryReportId = null
                 }
                 Dialog(
@@ -470,10 +507,15 @@ private fun DesktopWindowScope.AppContent(
                         UiState.showSwitchChannel = false
                         UiState.appRefreshKey++
                     },
+                    onUseTokenLogin = {
+                        UiState.showSignIn = false
+                        UiState.showSwitchChannel = false
+                        UiState.showTokenLogin = true
+                    },
                     isSwitchingChannel = isSwitchingChannel,
                 )
             }
-            PopupVisibility(visible = YouTubeSessionState.showExpiredSessionNotice) {
+            PopupVisibility(visible = YouTubeSessionState.showExpiredSessionNotice.collectAsState().value) {
                 AlertDialog(
                     onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
                     title = { Text(stringResource(Res.string.youtube_session_expired_title)) },
@@ -501,7 +543,11 @@ private fun DesktopWindowScope.AppContent(
                     },
                 )
             }
-            PopupVisibility(visible = ScrobbleSessions.showLastFmExpiredNotice && !YouTubeSessionState.showExpiredSessionNotice) {
+            PopupVisibility(
+                visible =
+                    ScrobbleSessions.showLastFmExpiredNotice.collectAsState().value &&
+                        !YouTubeSessionState.showExpiredSessionNotice.collectAsState().value,
+            ) {
                 AlertDialog(
                     onDismissRequest = ScrobbleSessions::dismissLastFmExpiredNotice,
                     title = { Text(stringResource(Res.string.lastfm_session_expired_title)) },
@@ -510,7 +556,7 @@ private fun DesktopWindowScope.AppContent(
                         TextButton(
                             onClick = {
                                 ScrobbleSessions.dismissLastFmExpiredNotice()
-                                UiState.integrationsInitialPage = SettingsPageId.LAST_FM
+                                UiState.integrationsInitialPage = SettingsPageId.SCROBBLING
                                 UiState.showIntegrationsSettings = true
                             },
                             shapes = ButtonDefaults.shapes(),
@@ -563,6 +609,34 @@ private fun DesktopWindowScope.AppContent(
                         },
                 )
             }
+            PopupVisibility(visible = PlayerState.showContinuePlaybackPrompt) {
+                AlertDialog(
+                    onDismissRequest = { PlayerState.dismissContinuePlaybackPrompt() },
+                    title = { Text(stringResource(Res.string.continue_playback_title)) },
+                    text = {
+                        Text(stringResource(Res.string.continue_playback_message, PlayerState.currentTrack?.title.orEmpty()))
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                PlayerState.showContinuePlaybackPrompt = false
+                                PlayerState.play()
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                        ) {
+                            Text(stringResource(Res.string.play))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = { PlayerState.dismissContinuePlaybackPrompt() },
+                            shapes = ButtonDefaults.shapes(),
+                        ) {
+                            Text(stringResource(Res.string.action_not_now))
+                        }
+                    },
+                )
+            }
             DesktopShortcutLayer(
                 clearPointerFocus = { rootFocusRequester.requestFocus() },
                 onForward = { navigator.goForward() },
@@ -605,29 +679,33 @@ private fun DesktopWindowScope.AppContent(
                                         RoundedCornerShape(windowCornerRadius),
                                     ),
                         ) {
-                            key(UiState.appRefreshKey) {
-                                when (Settings.shared.appLayout) {
-                                    AppLayout.COMFORTABLE,
-                                    AppLayout.EXPRESS,
-                                    -> ExpressLayout(onMaximized, toggleWindowFullscreen) { rootFocusRequester.requestFocus() }
+                            DesktopContentVisibility(obscured = playerObscuresContent || settingsObscuresContent) {
+                                key(UiState.appRefreshKey) {
+                                    when (Settings.shared.appLayout) {
+                                        AppLayout.COMFORTABLE,
+                                        AppLayout.EXPRESS,
+                                        -> ExpressLayout(onMaximized, toggleWindowFullscreen) { rootFocusRequester.requestFocus() }
 
-                                    AppLayout.DYNAMIC,
-                                    AppLayout.FOCUSED,
-                                    -> FocusedLayout(onMaximized, toggleWindowFullscreen) { rootFocusRequester.requestFocus() }
+                                        AppLayout.DYNAMIC,
+                                        AppLayout.FOCUSED,
+                                        -> FocusedLayout(onMaximized, toggleWindowFullscreen) { rootFocusRequester.requestFocus() }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                DesktopPlayerVisibility(visible = isExpandedPlayerVisible) {
-                    FullscreenPlayerView(
-                        seedColor = UiState.seedColor,
-                        toggleFullscreen = { toggleWindowFullscreen() },
-                        onBackgroundFocusChanged = { isPlayerBackgroundFocused = it },
-                        onFocus = {
-                            requestFocus()
-                        },
-                    )
+                DesktopContentVisibility(obscured = settingsObscuresContent) {
+                    DesktopPlayerVisibility(visible = isExpandedPlayerVisible, visibleState = playerVisibility) {
+                        FullscreenPlayerView(
+                            seedColor = UiState.seedColor,
+                            toggleFullscreen = { toggleWindowFullscreen() },
+                            onBackgroundFocusChanged = { isPlayerBackgroundFocused = it },
+                            onFocus = {
+                                requestFocus()
+                            },
+                        )
+                    }
                 }
             }
             VideoFullscreenOverlay(colorScheme, toggleWindowFullscreen)
@@ -639,12 +717,13 @@ private fun DesktopWindowScope.AppContent(
                     LoadingScreen()
                 }
             }
-            PopupVisibility(visible = UiState.showSettings) {
+            PopupVisibility(visible = UiState.showSettings, onFullyVisible = { settingsFullyVisible = it }) {
                 SettingsOverlay(colorScheme)
             }
             YouTubeSyncSnackbar(AppState.snackbarHostState)
             val snackbarScheme = rememberUpdatedState(colorScheme)
-            SnackbarHost(AppState.snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter)) { data ->
+            PlaylistSaveFeedback(AppState.snackbarHostState)
+            PlaylistSnackbarHost(AppState.snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter)) { data ->
                 val scheme = snackbarScheme.value
                 Snackbar(
                     snackbarData = data,
@@ -676,8 +755,9 @@ private fun DesktopWindowScope.AppContent(
 private fun Color.toAwtColor(): AwtColor = AwtColor(red, green, blue, alpha)
 
 @Composable
-private fun DesktopWindowScope.WindowsWindowBackground(color: Color) {
-    if (!OsUtil.isWindows) return
+private fun DesktopWindowScope.ThemeWindowBackground(color: Color) {
+    // macOS needs the same layer background so a clipped corner never reveals the stock light layer.
+    if (!OsUtil.isWindows && !OsUtil.isMac) return
     val window = awtWindow as? ComposeWindow ?: return
     SideEffect {
         val background = color.toAwtColor()
@@ -691,6 +771,7 @@ private fun DesktopWindowScope.WindowsWindowBackground(color: Color) {
 }
 
 private val isShuttingDown = AtomicBoolean(false)
+private val shutdownRecoveryLock = Any()
 
 // Swing's main dispatcher initializes AWT, so create it only after display scale setup.
 private val applicationScope by lazy { CoroutineScope(Dispatchers.Main + SupervisorJob()) }
@@ -701,7 +782,24 @@ private val startup = DesktopStartup()
 private var startupJob: Job? = null
 private const val UI_DISPOSE_TIMEOUT_MS = 500L
 
-private fun startupRuntimeAvailable(): Boolean {
+private fun showStartupErrorDialog(
+    message: String,
+    title: String,
+) {
+    if (GraphicsEnvironment.isHeadless()) return
+    val show = {
+        runCatching {
+            JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE)
+        }
+    }
+    if (SwingUtilities.isEventDispatchThread()) {
+        val _ = show()
+    } else {
+        val _ = runCatching { SwingUtilities.invokeAndWait { val _ = show() } }
+    }
+}
+
+private suspend fun startupRuntimeAvailable(): Boolean {
     var probe: Path? = null
     return try {
         probe = Files.createTempFile("metrolist-startup-", ".tmp")
@@ -719,19 +817,11 @@ private fun startupRuntimeAvailable(): Boolean {
                 "Free disk space or adjust the temporary directory, then restart Metrolist."
         System.err.println(message)
         error.printStackTrace(System.err)
-        if (!GraphicsEnvironment.isHeadless()) {
-            runCatching {
-                JOptionPane.showMessageDialog(
-                    null,
-                    message,
-                    "Metrolist startup error",
-                    JOptionPane.ERROR_MESSAGE,
-                )
-            }
-        }
+        withTimeoutOrNull(3_000L) { startup.windowShown.await() }
+        showStartupErrorDialog(message, "Metrolist startup error")
         false
     } finally {
-        probe?.let { runCatching { Files.deleteIfExists(it) } }
+        probe?.let { val _ = runCatching { Files.deleteIfExists(it) } }
     }
 }
 
@@ -739,46 +829,51 @@ private fun configureLinuxWindowIdentity() {
     if (!OsUtil.isLinux) return
     System.setProperty("awt.app.id", "Metrolist")
     if (WaylandScale.isNativeWaylandActive()) return
-    runCatching {
-        // XToolkit's constructor names the X11 class after the creating thread, so create it here and then rename it.
-        val toolkit = Toolkit.getDefaultToolkit()
-        if (toolkit.javaClass.name != "sun.awt.X11.XToolkit") return@runCatching
-        toolkit.javaClass.getDeclaredField("awtAppClassName").apply {
-            isAccessible = true
-            set(null, "Metrolist")
+    val _ =
+        runCatching {
+            // XToolkit's constructor names the X11 class after the creating thread, so create it here and then rename it.
+            val toolkit = Toolkit.getDefaultToolkit()
+            if (toolkit.javaClass.name != "sun.awt.X11.XToolkit") return@runCatching
+            toolkit.javaClass.getDeclaredField("awtAppClassName").apply {
+                isAccessible = true
+                set(null, "Metrolist")
+            }
         }
-    }
 }
 
 private fun shutdownApp(onComplete: () -> Unit) {
-    if (!isShuttingDown.compareAndSet(false, true)) return
+    synchronized(shutdownRecoveryLock) {
+        if (!isShuttingDown.compareAndSet(false, true)) return
+        WaylandScale.stopLauncherRecovery()
+    }
     shutdownScope.launch {
         try {
-            runCatching { DiscordRpcManager.destroy() }
+            val _ = runCatching { DiscordRpcManager.destroy() }
             // Bounded: after a fatal error the composition may never dispose, and cleanup must still run.
             withTimeoutOrNull(UI_DISPOSE_TIMEOUT_MS) {
                 withContext(Dispatchers.Main) { uiVisible = false }
                 uiDisposed.await()
             }
             startupJob?.cancelAndJoin()
-            runCatching { applicationScope.coroutineContext[Job]?.cancelAndJoin() }
+            val _ = runCatching { applicationScope.coroutineContext[Job]?.cancelAndJoin() }
             if (startup.initialized) {
-                val deviceConnectRelease = launch { runCatching { DesktopDeviceConnect.manager.release() } }
-                runCatching { PlayerState.release() }
-                runCatching { ComposeTrayManager.cleanup() }
-                runCatching { SongCacheManager.release() }
-                runCatching { DownloadManager.release() }
-                runCatching { SystemMediaManager.shutdown() }
-                runCatching { AppState.release() }
-                runCatching { PlayerState.player.release() }
-                runCatching { DesktopImageLoader.release() }
-                runCatching { SentryManager.shutdown() }
+                val deviceConnectRelease = launch { val _ = runCatching { DesktopDeviceConnect.manager.release() } }
+                val _ = runCatching { PlayerState.release() }
+                val _ = runCatching { ComposeTrayManager.cleanup() }
+                val _ = runCatching { SongCacheManager.release() }
+                val _ = runCatching { DownloadManager.release() }
+                val _ = runCatching { SystemMediaManager.shutdown() }
+                val _ = runCatching { TaskbarProgressManager.shutdown() }
+                val _ = runCatching { AppState.release() }
+                val _ = runCatching { PlayerState.player.release() }
+                val _ = runCatching { DesktopImageLoader.release() }
+                val _ = runCatching { SentryManager.shutdown() }
                 deviceConnectRelease.join()
             }
-            runCatching { stopKoin() }
+            val _ = runCatching { stopKoin() }
             runCatching { flushDesktopSettings() }.onFailure { it.printStackTrace() }
             DesktopNativeCrashRecovery.cleanExit()
-            runCatching { AppLogger.shutdown() }
+            val _ = runCatching { AppLogger.shutdown() }
         } finally {
             DesktopSingleInstance.release()
             runOnDesktopUiThread(onComplete)
@@ -795,7 +890,7 @@ internal fun runBoundedShutdown(
     val isTerminating = AtomicBoolean(false)
     val terminateOnce = { if (isTerminating.compareAndSet(false, true)) terminate() }
     Thread({
-        runCatching { Thread.sleep(timeoutMillis) }
+        val _ = runCatching { Thread.sleep(timeoutMillis) }
         forceTerminate()
     }, "ShutdownWatchdog").apply {
         priority = Thread.MAX_PRIORITY
@@ -826,8 +921,8 @@ private fun installGracefulShutdownSignals() {
                 forceTerminate = { Runtime.getRuntime().halt(0) },
             )
         }
-    runCatching { Signal.handle(Signal("TERM"), handler) }
-    runCatching { Signal.handle(Signal("INT"), handler) }
+    val _ = runCatching { Signal.handle(Signal("TERM"), handler) }
+    val _ = runCatching { Signal.handle(Signal("INT"), handler) }
 }
 
 @Volatile private var recoveryReportId: String? = null
@@ -836,46 +931,75 @@ fun main() {
     main(emptyArray())
 }
 
-fun main(args: Array<String>) {
-    // Xlib must enter thread-safe mode before AWT can initialize it on Linux/X11.
-    if (OsUtil.isLinux && !WaylandScale.shouldUseNativeWayland()) initializeLinuxX11Threading()
-    // The JDK reads this once when its default proxy selector initializes.
-    if (OsUtil.isWindows) System.getProperties().putIfAbsent("java.net.useSystemProxies", "true")
-    runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
-    startup.trace("main")
-    val recoveryIndex = args.indexOf(DesktopCrashRecovery.ARGUMENT)
-    val pendingReport = if (recoveryIndex < 0) runCatching { DesktopCrashRecovery.store.pendingReportId() }.getOrNull() else null
-    var installCrashHandler = true
-    if (recoveryIndex >= 0 || pendingReport != null) {
-        val reportId = pendingReport ?: args.getOrElse(recoveryIndex + 1) { "" }
-        if (!OsUtil.isLinux || !WaylandScale.configureNativeWaylandBackend()) {
-            DesktopCrashRecovery.show(reportId)
-            return
+private val waylandFallbackAttempted = AtomicBoolean(false)
+
+private fun retryWithXWayland(error: Throwable) {
+    synchronized(shutdownRecoveryLock) {
+        if (!OsUtil.isLinux || !WaylandScale.isNativeWaylandActive() || isShuttingDown.get()) return
+        val hasX11Display =
+            !System.getenv("DISPLAY").isNullOrBlank() ||
+                System.getenv("XDG_RUNTIME_DIR")?.let { File(it, "x11-display").isFile } == true
+        if (!hasX11Display || !waylandFallbackAttempted.compareAndSet(false, true)) return
+        System.err.println("[Main] Wayland failed, retrying with XWayland: ${error.javaClass.simpleName}")
+        val recordedWaylandAttempt = System.getenv("METROLIST_WAYLAND_ATTEMPT_FILE")?.let { File(it).length() > 0 } == true
+        if (WaylandScale.hasLauncherSupervisor() && recordedWaylandAttempt) {
+            // Let the launcher keep ownership of the replacement process and terminal signals.
+            DesktopCrashRecovery.saveRecoveredFailure(error)
+            Runtime.getRuntime().halt(1)
         }
-        // Swing cannot open a window under native Wayland, so the app starts with its crash log screen open.
-        // Without the crash handler a second crash exits instead of relaunching in a loop. The report stays
-        // pending until the screen appears, so a crash during startup shows it again on the next launch.
-        recoveryReportId = reportId
-        UiState.showCrashLogs = true
-        installCrashHandler = false
+        val result =
+            runCatching {
+                val builder = ProcessBuilder(desktopRestartCommand()).prepareDesktopRelaunch(resetWaylandFallback = false)
+                builder.environment()["METROLIST_WAYLAND_FALLBACK"] = builder.environment()["METROLIST_USE_WAYLAND"].orEmpty()
+                builder.environment()["METROLIST_USE_WAYLAND"] = "0"
+                builder.environment()["GDK_BACKEND"] = "x11"
+                DesktopSingleInstance.release()
+                builder.inheritIO().start()
+            }
+        if (result.isSuccess) {
+            DesktopCrashRecovery.saveRecoveredFailure(error)
+            Runtime.getRuntime().halt(0)
+        }
+        System.err.println("[Main] XWayland retry failed: ${result.exceptionOrNull()?.javaClass?.simpleName}")
     }
-    if (installCrashHandler) DesktopCrashRecovery.install()
+}
+
+fun main(args: Array<String>) {
     try {
+        val recoveryIndex = args.indexOf(DesktopCrashRecovery.ARGUMENT)
+        val pendingReport = if (recoveryIndex < 0) runCatching { DesktopCrashRecovery.store.pendingReportId() }.getOrNull() else null
+        if (recoveryIndex < 0 && pendingReport == null) DesktopCrashRecovery.install(::retryWithXWayland)
+        // Xlib must enter thread-safe mode before AWT can initialize it on Linux/X11.
+        if (OsUtil.isLinux && !WaylandScale.configureNativeWaylandBackend()) initializeLinuxX11Threading()
+        // The JDK reads this once when its default proxy selector initializes.
+        if (OsUtil.isWindows) System.getProperties().putIfAbsent("java.net.useSystemProxies", "true")
+        val _ = runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
+        startup.trace("main")
+        if (recoveryIndex >= 0 || pendingReport != null) {
+            val reportId = pendingReport ?: args.getOrElse(recoveryIndex + 1) { "" }
+            if (!OsUtil.isLinux || !WaylandScale.configureNativeWaylandBackend()) {
+                DesktopCrashRecovery.show(reportId)
+                return
+            }
+            // Swing cannot open a window under native Wayland, so the app starts with its crash log screen open.
+            // Without the crash handler a second crash exits instead of relaunching in a loop. The report stays
+            // pending until the screen appears, so a crash during startup shows it again on the next launch.
+            recoveryReportId = reportId
+            UiState.showCrashLogs = true
+        }
         configureDesktopJvmErrorFile()
         NativeMemoryTrimmer.limitArenasByReexec()
         runDesktopApp(args)
     } catch (error: Throwable) {
-        Thread.getDefaultUncaughtExceptionHandler()?.uncaughtException(Thread.currentThread(), error)
+        retryWithXWayland(error)
+        val handler = Thread.getDefaultUncaughtExceptionHandler() ?: throw error
+        handler.uncaughtException(Thread.currentThread(), error)
     }
 }
 
 private fun exitWithStartupMessage(message: String): Nothing {
     System.err.println(message)
-    if (!GraphicsEnvironment.isHeadless()) {
-        runCatching {
-            JOptionPane.showMessageDialog(null, message, runBlocking { getString(Res.string.app_name) }, JOptionPane.ERROR_MESSAGE)
-        }
-    }
+    showStartupErrorDialog(message, runBlocking { getString(Res.string.app_name) })
     DesktopSingleInstance.release()
     exitProcess(1)
 }
@@ -884,24 +1008,89 @@ private fun exitOnOmarchy(): Nothing {
     val message = runBlocking { getString(Res.string.desktop_omarchy_unsupported) }
     System.err.println("$message $STOP_OMARCHY_URL")
     if (!GraphicsEnvironment.isHeadless()) {
-        runCatching {
-            val learnMore = runBlocking { getString(Res.string.learn_more) }
-            val choice =
-                JOptionPane.showOptionDialog(
-                    null,
-                    message,
-                    runBlocking { getString(Res.string.app_name) },
-                    JOptionPane.DEFAULT_OPTION,
-                    JOptionPane.ERROR_MESSAGE,
-                    null,
-                    arrayOf(learnMore, runBlocking { getString(Res.string.close) }),
-                    learnMore,
-                )
-            if (choice == 0) openStopOmarchy()
-        }
+        val _ =
+            runCatching {
+                val learnMore = runBlocking { getString(Res.string.learn_more) }
+                val choice =
+                    JOptionPane.showOptionDialog(
+                        null,
+                        message,
+                        runBlocking { getString(Res.string.app_name) },
+                        JOptionPane.DEFAULT_OPTION,
+                        JOptionPane.ERROR_MESSAGE,
+                        null,
+                        arrayOf(learnMore, runBlocking { getString(Res.string.close) }),
+                        learnMore,
+                    )
+                if (choice == 0) openStopOmarchy()
+            }
     }
     DesktopSingleInstance.release()
     exitProcess(1)
+}
+
+private fun iconGradient(
+    iconColor: Color,
+    start: Offset,
+    end: Offset,
+): Brush =
+    Brush.linearGradient(
+        colors = listOf(iconColor.copy(alpha = 0.8f), iconColor, iconColor.copy(alpha = 0.6f)),
+        start = start,
+        end = end,
+    )
+
+// The Dock shows through translucent icon pixels, so the macOS gradient blends toward white and black instead of fading.
+private fun macIconGradient(
+    iconColor: Color,
+    start: Offset,
+    end: Offset,
+): Brush =
+    Brush.linearGradient(
+        colors = listOf(lerp(iconColor, Color.White, 0.15f), iconColor, lerp(iconColor, Color.Black, 0.25f)),
+        start = start,
+        end = end,
+    )
+
+private fun DrawScope.drawIconForeground(
+    logoPainter: Painter,
+    iconColor: Color,
+    contentTopLeft: Offset,
+    contentSize: Size,
+) {
+    val center = contentTopLeft + Offset(contentSize.width / 2f, contentSize.height / 2f)
+    drawCircle(color = iconColor, radius = contentSize.minDimension / 2.5f, center = center)
+    drawIconLogo(logoPainter, iconColor, contentTopLeft, contentSize)
+}
+
+private fun DrawScope.drawIconLogo(
+    logoPainter: Painter,
+    iconColor: Color,
+    contentTopLeft: Offset,
+    contentSize: Size,
+) {
+    with(logoPainter) {
+        val logoSize = contentSize * 0.75f
+        val offset = contentTopLeft + Offset((contentSize.width - logoSize.width) / 2f, (contentSize.height - logoSize.height) / 2f)
+        translate(offset.x, offset.y) {
+            draw(
+                logoSize,
+                colorFilter =
+                    ColorFilter.tint(
+                        color =
+                            if (ColorUtils.calculateLuminance(iconColor.toArgb()) > 0.4) {
+                                Color(
+                                    red = iconColor.red * (32f / 255f),
+                                    green = iconColor.green * (32f / 255f),
+                                    blue = iconColor.blue * (32f / 255f),
+                                )
+                            } else {
+                                Color.White
+                            },
+                    ),
+            )
+        }
+    }
 }
 
 private fun runDesktopApp(args: Array<String>) {
@@ -922,7 +1111,11 @@ private fun runDesktopApp(args: Array<String>) {
     }
     System.setProperty("org.bytedeco.javacpp.maxPhysicalBytes", "0")
     System.setProperty("org.bytedeco.javacpp.maxBytes", "0")
-    if (!DesktopSingleInstance.acquire(args)) return
+    if (PortableMode.directory != null) {
+        System.setProperty("org.bytedeco.javacpp.cachedir", File(XdgUtils.getXdgCacheHome(), "javacpp").path)
+    }
+    // Startup flags must not reach a running instance as its URL payload.
+    if (!DesktopSingleInstance.acquire(args.filterNot { it == MINIMIZED_ARGUMENT }.toTypedArray())) return
     installGracefulShutdownSignals()
     DesktopBackupRestoreManager
         .applyPendingRestore(Settings.shared)
@@ -949,6 +1142,13 @@ private fun runDesktopApp(args: Array<String>) {
     if (!settings.desktopOnboardingInitialized) {
         settings.desktopOnboardingComplete = File(XdgUtils.getXdgDataHome(), "metrolist/metrolist.db").isFile
         settings.desktopOnboardingInitialized = true
+    }
+    // Onboarding needs the window, so a first launch ignores the flag.
+    if (MINIMIZED_ARGUMENT in args && settings.desktopOnboardingComplete) {
+        ComposeTrayManager.startHidden()
+        // The hidden window draws no frame, so the stages that wait for one complete here and after the backend starts.
+        startup.windowShown.complete(Unit)
+        startup.frameDrawn(backendReady = false)
     }
     if (isCrashReportingAvailable()) {
         settings.desktopPendingOnboardingSentryConsent.takeIf(String::isNotBlank)?.let { consent ->
@@ -981,6 +1181,7 @@ private fun runDesktopApp(args: Array<String>) {
             "update=${javaVersion.update()} patch=${javaVersion.patch()}",
     )
     AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
+    WindowsTrustStore.installAsDefault()
     if (settings.enableLogging && System.getProperty("skiko.hardwareInfo.enabled") == null) {
         System.setProperty("skiko.hardwareInfo.enabled", "true")
     }
@@ -996,6 +1197,8 @@ private fun runDesktopApp(args: Array<String>) {
             null
         }
     val systemJvmLocale = DesktopLocaleManager.systemLocale
+    // Create shared snapshot state before backend coroutines or composition first access it.
+    val _ = UiState
     var backendReady by mutableStateOf(false)
 
     suspend fun initializeBackend() {
@@ -1040,44 +1243,55 @@ private fun runDesktopApp(args: Array<String>) {
                     val downgrade =
                         generateSequence<Throwable>(error) { it.cause }.filterIsInstance<DatabaseDowngradeException>().firstOrNull()
                             ?: throw error
+                    withTimeoutOrNull(3_000L) { startup.windowShown.await() }
                     exitWithStartupMessage(downgrade.message.orEmpty())
                 }
             startup.trace("database")
-            runBlocking { SongLikeState.recoverDatabaseLikes(database) }
-            DesktopAutomaticBackupScheduler.start(applicationScope)
+            SongLikeState.recoverDatabaseLikes(database)
             SongMetadataState.bind(database, applicationScope)
+            PendingPlaylistAdds.bind(database, applicationScope)
             applicationScope.launch(Dispatchers.IO) {
                 runCatching { HistoryRepository.clearQueuedScrobbles() }
                     .onFailure { AppLogger.warning("Main", "Failed to clear legacy queued scrobbles", it) }
             }
 
-            LastFM.initialize(
-                apiKey = BuildConfig.LASTFM_API_KEY,
-                secret = BuildConfig.LASTFM_SECRET,
-            )
-
-            LastFM.sessionKey = settings.lastFmSession.ifBlank { null }
-            ScrobbleSessions
-                .restorePersistedAccounts()
-
-            GlobalYouTube.applyContentRegion(
-                contentCountry = settings.contentCountry,
-                contentLanguage = settings.contentLanguage,
-                systemLocale = systemJvmLocale,
-            )
-
-            // Singleton construction scans storage and creates clients; keep it off the EDT.
-            SongCacheManager.cacheDir
-            PlayerState.player
-            LibraryState.downloadStates
-            // Create these snapshot states before the full UI composes: if a background coroutine creates them while a
-            // composition reads them for the first time, Compose rejects states newer than its snapshot and crashes.
-            SongLikeState.likedSongIds
-            LyricsState.currentLyricsEntries
-            HomeState.setLikedSongsName(runBlocking { getString(Res.string.liked_songs) })
-            ListenTogetherState.initialize()
-            if (OsUtil.isWindows) {
-                listOf("previous.ico", "play.ico", "pause.ico", "next.ico").forEach { IconResources.toTempFile(it) }
+            // Load independent HTTP/scrobble, storage index, playback, Home, and session state concurrently on IO.
+            // Keep object initializers acyclic: PlayerState reads SongCacheManager/DownloadManager, which must not reach back to PlayerState.
+            coroutineScope {
+                launch {
+                    LastFM.initialize(
+                        apiKey = BuildConfig.LASTFM_API_KEY,
+                        secret = BuildConfig.LASTFM_SECRET,
+                    )
+                    LastFM.sessionKey = settings.lastFmSession.ifBlank { null }
+                    ScrobbleSessions.restorePersistedAccounts()
+                    GlobalYouTube.applyContentRegion(
+                        contentCountry = settings.contentCountry,
+                        contentLanguage = settings.contentLanguage,
+                        systemLocale = systemJvmLocale,
+                    )
+                }
+                launch {
+                    SongCacheManager.cacheDir
+                    LibraryState.downloadStates
+                }
+                launch {
+                    PlayerState.player
+                    SongLikeState.likedSongIds.value
+                    LyricsState.currentLyricsEntries
+                }
+                launch {
+                    HomeState.uiState
+                }
+                launch {
+                    DesktopDeviceConnect.manager
+                    ListenTogetherState.listenTogetherManager
+                }
+                if (OsUtil.isWindows) {
+                    launch {
+                        listOf("previous.ico", "play.ico", "pause.ico", "next.ico").forEach { IconResources.toTempFile(it) }
+                    }
+                }
             }
         }
 
@@ -1111,13 +1325,20 @@ private fun runDesktopApp(args: Array<String>) {
         fetchAnonymousVisitorData()
 
         AuthState.loadSession()
+        PlayerState.onDependenciesReady()
+        if (!settings.credentialsPending || (!isLinux && !OsUtil.isMac)) {
+            PlayerState.onSessionReady()
+        }
         if (isLinux || OsUtil.isMac) {
             applicationScope.launch(Dispatchers.IO) {
                 var retryDelayMs = 1_000L
                 while (true) {
                     when (recoverDesktopCredentials()) {
                         null -> {
-                            if (!isLinux) break
+                            if (!settings.credentialsPending) {
+                                withContext(Dispatchers.Main) { PlayerState.onSessionReady() }
+                            }
+                            if (!isLinux || !awaitDesktopCredentialChanges()) break
                             retryDelayMs = 1_000L
                         }
 
@@ -1136,25 +1357,45 @@ private fun runDesktopApp(args: Array<String>) {
                                 )
                                 AuthState.loadSession()
                                 fetchAnonymousVisitorData()
+                                if (!settings.credentialsPending) {
+                                    PlayerState.onSessionReady()
+                                }
                             }
-                            applicationScope.launch(Dispatchers.Default) { DesktopDeviceConnect.manager.restoreIfEnabled(Unit) }
+                            if (settings.deviceConnectEnabled) {
+                                applicationScope.launch(Dispatchers.Default) {
+                                    DesktopDeviceConnect.manager.restoreIfEnabled(Unit)
+                                    DesktopDeviceConnect.manager.refreshPairingState()
+                                }
+                            }
+                            if (!isLinux) break
                             retryDelayMs = 1_000L
                         }
 
                         false -> {
                             retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
+                            delay(retryDelayMs)
                         }
                     }
-                    delay(retryDelayMs)
                 }
             }
         }
-        applicationScope.launch(Dispatchers.Default) {
-            if (!settings.credentialsPending) DesktopDeviceConnect.manager.restoreIfEnabled(Unit)
+        if (settings.deviceConnectEnabled && (!settings.credentialsPending || isLinux)) {
+            applicationScope.launch(Dispatchers.Default) { DesktopDeviceConnect.manager.restoreIfEnabled(Unit) }
         }
 
         backendReady = true
+        if (ComposeTrayManager.isHiddenAtStart) startup.frameDrawn(backendReady = true)
         startup.appFrame.await()
+        DesktopAutomaticBackupScheduler.start(applicationScope)
+        applicationScope.launch(Dispatchers.IO) {
+            try {
+                SongCacheManager.reconcileStorage()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                AppLogger.warning("Main", "Failed to reconcile song cache", error)
+            }
+        }
         applicationScope.launch(Dispatchers.IO) {
             if (settings.desktopOnboardingComplete) SentryManager.initialize()
             SentryManager.reportPlaybackClientStats()
@@ -1189,6 +1430,59 @@ private fun runDesktopApp(args: Array<String>) {
         LaunchedEffect(Unit) {
             startup.appFrame.await()
             integrationsReady = true
+        }
+        // Integrations live outside the main window so they also run while a --minimized launch keeps it hidden.
+        val playbackController = remember(backendReady) { if (backendReady) DesktopPlaybackController(AppState.scope) else null }
+        if (playbackController != null) {
+            RemoteApiHost(remember { GlobalContext.get().get<MusicDatabase>() }, playbackController)
+            // Windows hosts the token WebView in its own native window, so it needs no Compose window.
+            if (OsUtil.isWindows) DesktopPageBoundTokenHost(GlobalContext.get().get<DesktopPageBoundTokenRuntime>())
+        }
+        LaunchedEffect(Unit) {
+            startup.appFrame.await()
+            windowsIdentity?.join()
+            SystemMediaManager.onQuit = {
+                AppLogger.info("Main", "Media controls requested quit, shutting down")
+                shutdownApp { exitProcess(0) }
+            }
+            SystemMediaManager.initialize()
+            SystemMediaManager.onRaise = ComposeTrayManager::showWindow
+        }
+        LaunchedEffect(Unit) {
+            ComposeTrayManager.initialize {
+                shutdownApp { exitProcess(0) }
+            }
+            DesktopSingleInstance.setRestoreHandler { payload ->
+                ComposeTrayManager.showWindow()
+                if (DesktopUrlHandler.canHandle(payload)) {
+                    DesktopUrlHandler.handleUrl(payload)
+                }
+            }
+            startup.appFrame.await()
+            if (!OsUtil.isMac) withContext(Dispatchers.IO) { DesktopUrlHandler.install() }
+            DesktopUrlHandler.onUiReady()
+        }
+        if (OsUtil.isMac) {
+            DisposableEffect(Unit) {
+                val reopenListener =
+                    AppReopenedListener {
+                        ComposeTrayManager.showWindow()
+                    }
+                val _ =
+                    runCatching {
+                        if (Desktop.isDesktopSupported()) {
+                            Desktop.getDesktop().addAppEventListener(reopenListener)
+                        }
+                    }
+                onDispose {
+                    val _ =
+                        runCatching {
+                            if (Desktop.isDesktopSupported()) {
+                                Desktop.getDesktop().removeAppEventListener(reopenListener)
+                            }
+                        }
+                }
+            }
         }
         val savedWidth = Settings.shared.savedWidth
         val savedHeight = Settings.shared.savedHeight
@@ -1249,8 +1543,7 @@ private fun runDesktopApp(args: Array<String>) {
             UiState.isNativeFullscreen = windowState.placement == WindowPlacement.Fullscreen
         }
 
-        @Suppress("DEPRECATION")
-        val logoPainter = painterResource("logo.svg")
+        val logoPainter = painterResource(Res.drawable.logo_foreground)
         val iconColor =
             UiState.seedColor
 
@@ -1261,54 +1554,50 @@ private fun runDesktopApp(args: Array<String>) {
 
                     override fun DrawScope.onDraw() {
                         drawCircle(
-                            brush =
-                                Brush.linearGradient(
-                                    colors =
-                                        listOf(
-                                            iconColor.copy(alpha = 0.8f),
-                                            iconColor,
-                                            iconColor.copy(alpha = 0.6f),
-                                        ),
-                                    start = Offset(0f, 0f),
-                                    end = Offset(size.width, size.height),
-                                ),
+                            brush = iconGradient(iconColor, Offset.Zero, Offset(size.width, size.height)),
                             radius = size.minDimension / 2,
                             center = center,
                         )
-
-                        drawCircle(
-                            color = iconColor,
-                            radius = size.minDimension / 2.5f,
-                            center = center,
-                        )
-
-                        with(logoPainter) {
-                            val logoSize = size * 0.75f
-                            val offset =
-                                Offset((size.width - logoSize.width) / 2f, (size.height - logoSize.height) / 2f)
-                            translate(offset.x, offset.y) {
-                                draw(
-                                    logoSize,
-                                    colorFilter =
-                                        ColorFilter
-                                            .tint(
-                                                color =
-                                                    if (ColorUtils.calculateLuminance(iconColor.toArgb()) > 0.4) {
-                                                        Color(
-                                                            red = (iconColor.red / 255) * (32 / 255),
-                                                            green = (iconColor.green / 255) * (32 / 255),
-                                                            blue = (iconColor.blue / 255) * (32 / 255),
-                                                        )
-                                                    } else {
-                                                        Color.White
-                                                    },
-                                            ),
-                                )
-                            }
-                        }
+                        drawIconForeground(logoPainter, iconColor, Offset.Zero, size)
                     }
                 }
             }
+
+        if (OsUtil.isMac) {
+            // macOS icons sit inside a "squircle" (rounded-square) inset from the full canvas,
+            // unlike the plain circle used elsewhere. Taskbar.setIconImage() doesn't mask this
+            // automatically, so the shape has to be baked in to match other Dock icons.
+            val macDockIcon =
+                remember(iconColor) {
+                    object : Painter() {
+                        override val intrinsicSize: Size = Size(256f, 256f)
+
+                        override fun DrawScope.onDraw() {
+                            val inset = size.minDimension * 0.1f
+                            val contentTopLeft = Offset(inset, inset)
+                            val contentSize = Size(size.width - inset * 2, size.height - inset * 2)
+                            drawRoundRect(
+                                brush =
+                                    macIconGradient(
+                                        iconColor,
+                                        contentTopLeft,
+                                        contentTopLeft + Offset(contentSize.width, contentSize.height),
+                                    ),
+                                topLeft = contentTopLeft,
+                                size = contentSize,
+                                cornerRadius = CornerRadius(contentSize.minDimension * 0.22f),
+                            )
+                            // The round icon's inner circle does not fit the squircle, so only the logo is drawn.
+                            drawIconLogo(logoPainter, iconColor, contentTopLeft, contentSize)
+                        }
+                    }
+                }
+            val density = LocalDensity.current
+            val layoutDirection = LocalLayoutDirection.current
+            LaunchedEffect(macDockIcon, density, layoutDirection) {
+                MacDockIcon.set(macDockIcon, density, layoutDirection)
+            }
+        }
 
         val startRoute =
             remember {
@@ -1360,15 +1649,20 @@ private fun runDesktopApp(args: Array<String>) {
 
         val appTitle = if (BuildConfig.DEBUG) "Metrolist Debug" else "Metrolist"
         val windowTitle =
-            PlayerState.currentTrack?.takeIf { it.title.isNotBlank() }?.let { track ->
-                val artists = track.artists.joinToString { it.displayName }
-                if (artists.isBlank()) track.title else stringResource(Res.string.window_title_now_playing, track.title, artists)
-            } ?: appTitle
+            if (backendReady) {
+                PlayerState.currentTrack?.takeIf { it.title.isNotBlank() }?.let { track ->
+                    val artists = track.artists.displayNames()
+                    if (artists.isBlank()) track.title else stringResource(Res.string.window_title_now_playing, track.title, artists)
+                } ?: appTitle
+            } else {
+                appTitle
+            }
         DesktopWindow(
             onCloseRequest = { minimizeToTrayOrClose() },
             title = windowTitle,
             state = windowState,
-            undecorated = isLinux && !useSystemWindowFrame,
+            visible = !ComposeTrayManager.isHiddenAtStart,
+            frameStyle = if (isLinux && !useSystemWindowFrame) WindowFrameStyle.Custom else WindowFrameStyle.System,
             transparent = false,
             icon = dynamicIcon,
             minimumSize = DpSize(800.dp, 500.dp),
@@ -1376,7 +1670,26 @@ private fun runDesktopApp(args: Array<String>) {
             LaunchedEffect(awtFrame, taoWindow) {
                 val frame = awtFrame
                 if (frame != null) {
-                    while (!frame.isShowing) delay(16L)
+                    if (!frame.isShowing) {
+                        suspendCancellableCoroutine { continuation ->
+                            val listener =
+                                object : HierarchyListener {
+                                    override fun hierarchyChanged(e: HierarchyEvent) {
+                                        if ((e.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong()) != 0L && frame.isShowing) {
+                                            frame.removeHierarchyListener(this)
+                                            if (continuation.isActive) continuation.resume(Unit)
+                                        }
+                                    }
+                                }
+                            frame.addHierarchyListener(listener)
+                            if (frame.isShowing) {
+                                frame.removeHierarchyListener(listener)
+                                if (continuation.isActive) continuation.resume(Unit)
+                            } else {
+                                continuation.invokeOnCancellation { frame.removeHierarchyListener(listener) }
+                            }
+                        }
+                    }
                     startup.windowShown.complete(Unit)
                     startup.firstFrame.await()
                     val renderApi = frame.findRenderApi()
@@ -1395,10 +1708,11 @@ private fun runDesktopApp(args: Array<String>) {
                     AppLogger.info("Main", "Native Wayland backend active (Tao EGL)")
                 }
             }
-            if (!backendReady) {
+            // A hidden window stays on the loading shell; the app composes when the window is first shown.
+            if (!backendReady || ComposeTrayManager.isHiddenAtStart) {
                 DesktopDensityProvider {
                     MetrolistTheme(seedColor = UiState.seedColor) {
-                        WindowsWindowBackground(MaterialTheme.colorScheme.background)
+                        ThemeWindowBackground(MaterialTheme.colorScheme.background)
                         val shell: @Composable () -> Unit = {
                             Surface(
                                 modifier =
@@ -1418,7 +1732,7 @@ private fun runDesktopApp(args: Array<String>) {
                                 onCloseRequest = { minimizeToTrayOrClose() },
                                 darkTheme = !MaterialTheme.colorScheme.background.isLight(),
                                 state = windowState,
-                            ) { shell() }
+                            ) { _, _ -> shell() }
                         } else {
                             shell()
                         }
@@ -1426,19 +1740,21 @@ private fun runDesktopApp(args: Array<String>) {
                 }
                 return@DesktopWindow
             }
+            val appPlaybackController = playbackController ?: return@DesktopWindow
             LaunchedEffect(awtFrame) {
                 val frame = awtFrame ?: return@LaunchedEffect
-                runCatching {
-                    val icon =
-                        withContext(Dispatchers.IO) {
-                            Thread
-                                .currentThread()
-                                .contextClassLoader
-                                .getResourceAsStream("logo.png")
-                                ?.use(ImageIO::read)
-                        }
-                    if (icon != null) (frame as? Frame)?.iconImage = icon
-                }
+                val _ =
+                    runCatching {
+                        val icon =
+                            withContext(Dispatchers.IO) {
+                                Thread
+                                    .currentThread()
+                                    .contextClassLoader
+                                    .getResourceAsStream("logo.png")
+                                    ?.use(ImageIO::read)
+                            }
+                        if (icon != null) (frame as? Frame)?.iconImage = icon
+                    }
             }
 
             if (OsUtil.isMac) {
@@ -1608,50 +1924,9 @@ private fun runDesktopApp(args: Array<String>) {
             }
 
             LaunchedEffect(awtFrame, taoWindow) {
+                ComposeTrayManager.attachWindow(windowState, awtFrame, taoWindow)
                 startup.appFrame.await()
-                windowsIdentity?.join()
-                SystemMediaManager.onQuit = {
-                    AppLogger.info("Main", "Media controls requested quit, shutting down")
-                    shutdownApp { exitProcess(0) }
-                }
-                SystemMediaManager.initialize()
-                SystemMediaManager.onRaise = ComposeTrayManager::showWindow
-            }
-
-            LaunchedEffect(awtFrame, taoWindow) {
-                ComposeTrayManager.initialize(windowState, awtFrame, taoWindow) {
-                    shutdownApp { exitProcess(0) }
-                }
-                DesktopSingleInstance.setRestoreHandler { payload ->
-                    ComposeTrayManager.showWindow()
-                    if (DesktopUrlHandler.canHandle(payload)) {
-                        DesktopUrlHandler.handleUrl(payload)
-                    }
-                }
-                startup.appFrame.await()
-                if (!OsUtil.isMac) withContext(Dispatchers.IO) { DesktopUrlHandler.install() }
-                DesktopUrlHandler.onUiReady()
-            }
-
-            if (OsUtil.isMac) {
-                DisposableEffect(Unit) {
-                    val reopenListener =
-                        AppReopenedListener {
-                            ComposeTrayManager.showWindow()
-                        }
-                    runCatching {
-                        if (Desktop.isDesktopSupported()) {
-                            Desktop.getDesktop().addAppEventListener(reopenListener)
-                        }
-                    }
-                    onDispose {
-                        runCatching {
-                            if (Desktop.isDesktopSupported()) {
-                                Desktop.getDesktop().removeAppEventListener(reopenListener)
-                            }
-                        }
-                    }
-                }
+                TaskbarProgressManager.initialize(awtFrame)
             }
 
             LaunchedEffect(UiState.restartRequested) {
@@ -1708,6 +1983,7 @@ private fun runDesktopApp(args: Array<String>) {
                             CompositionLocalProvider(LocalCaptionBarInsets provides contentInset) {
                                 App(
                                     navigator = navigator,
+                                    playbackController = appPlaybackController,
                                     onMaximized = { onMaximized() },
                                     toggleWindowFullscreen = toggleFullscreen,
                                     checkDarkMode = { areWeInDarkMode.value = it },
@@ -1720,7 +1996,7 @@ private fun runDesktopApp(args: Array<String>) {
             }
         }
 
-        if (integrationsReady && Settings.shared.desktopOnboardingComplete) {
+        if (integrationsReady && Settings.shared.desktopOnboardingComplete && ComposeTrayManager.miniplayerVisible) {
             MiniplayerWindow()
         }
 

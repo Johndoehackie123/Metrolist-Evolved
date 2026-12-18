@@ -8,7 +8,6 @@ package com.metrolist.android.ui.theme
 import android.app.UiModeManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -32,22 +31,26 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SignatureTheme
 import com.metrolist.shared.settings.ThemeContrastLevel
-import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.FocusOutlineProvider
 import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 import com.metrolist.shared.ui.theme.DefaultThemeColor
+import com.metrolist.shared.ui.theme.LocalPlayerDarkThemeColorScheme
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.animateColorScheme
 import com.metrolist.shared.ui.theme.orIfIllegible
 import com.metrolist.shared.ui.theme.pureBlack
 import com.metrolist.shared.ui.theme.rememberMetrolistMotionScheme
 import com.metrolist.shared.ui.theme.rememberMetrolistShapes
+import com.metrolist.shared.ui.theme.shouldUseSystemDynamicColors
+import com.metrolist.shared.ui.theme.signatureColorScheme
 import com.metrolist.shared.ui.theme.themeColorScheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -59,6 +62,7 @@ fun MetrolistTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
     themeColor: Color = DefaultThemeColor,
+    themeColorFromArtwork: Boolean = false,
     dynamicColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     content: @Composable () -> Unit,
 ) {
@@ -78,7 +82,7 @@ fun MetrolistTheme(
     val signatureTheme = Settings.shared.signatureTheme
 
     val useSystemDynamicColor =
-        signatureTheme == com.metrolist.shared.settings.SignatureTheme.DYNAMIC &&
+        signatureTheme == SignatureTheme.DYNAMIC &&
             dynamicColor &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
@@ -86,19 +90,47 @@ fun MetrolistTheme(
     val contrastPreference = Settings.shared.themeContrastLevel
     val contrast = contrastPreference.contrastOverride ?: systemContrast.toDouble()
 
+    val playerDarkColorScheme =
+        if (signatureTheme != SignatureTheme.DYNAMIC) {
+            remember(signatureTheme, contrast) {
+                signatureColorScheme(signatureTheme, true, contrast)
+                    ?: themeColorScheme(themeColor, true, paletteStyle, contrast, seedFromArtwork = themeColorFromArtwork)
+            }
+        } else if (useSystemDynamicColor) {
+            val configuration = LocalConfiguration.current
+            val wallpaperSeed = colorResource(android.R.color.system_accent1_500)
+            remember(context, configuration, contrast, contrastPreference, paletteStyle, wallpaperSeed) {
+                val generated = { themeColorScheme(wallpaperSeed, true, paletteStyle, contrast) }
+                if (contrastPreference == ThemeContrastLevel.SYSTEM && shouldUseSystemDynamicColors(paletteStyle, wallpaperSeed)) {
+                    systemDynamicColorScheme(context, true).orIfIllegible(true) { generated() }
+                } else {
+                    generated()
+                }
+            }
+        } else {
+            remember(themeColor, themeColorFromArtwork, paletteStyle, contrast) {
+                themeColorScheme(
+                    themeColor,
+                    true,
+                    paletteStyle,
+                    contrast,
+                    seedFromArtwork = themeColorFromArtwork,
+                )
+            }
+        }
+
     val baseColorScheme =
-        if (signatureTheme != com.metrolist.shared.settings.SignatureTheme.DYNAMIC) {
+        if (signatureTheme != SignatureTheme.DYNAMIC) {
             remember(signatureTheme, darkTheme, contrast) {
-                com.metrolist.shared.ui.theme
-                    .signatureColorScheme(signatureTheme, darkTheme, contrast)
-                    ?: themeColorScheme(themeColor, darkTheme, paletteStyle, contrast)
+                signatureColorScheme(signatureTheme, darkTheme, contrast)
+                    ?: themeColorScheme(themeColor, darkTheme, paletteStyle, contrast, seedFromArtwork = themeColorFromArtwork)
             }
         } else if (useSystemDynamicColor) {
             val configuration = LocalConfiguration.current
             val wallpaperSeed = colorResource(android.R.color.system_accent1_500)
             remember(context, configuration, darkTheme, contrast, contrastPreference, paletteStyle, wallpaperSeed) {
                 val generated = { themeColorScheme(wallpaperSeed, darkTheme, paletteStyle, contrast) }
-                if (paletteStyle == ThemePaletteStyle.TONAL_SPOT && contrastPreference == ThemeContrastLevel.SYSTEM) {
+                if (contrastPreference == ThemeContrastLevel.SYSTEM && shouldUseSystemDynamicColors(paletteStyle, wallpaperSeed)) {
                     systemDynamicColorScheme(context, darkTheme).orIfIllegible(darkTheme) {
                         Timber.w("System dynamic colors are illegible on %s; generating from the wallpaper seed", Build.MANUFACTURER)
                         generated()
@@ -109,17 +141,25 @@ fun MetrolistTheme(
             }
         } else {
             val generateScheme = {
-                themeColorScheme(themeColor, darkTheme, paletteStyle, contrast)
+                themeColorScheme(
+                    themeColor,
+                    darkTheme,
+                    paletteStyle,
+                    contrast,
+                    seedFromArtwork = themeColorFromArtwork,
+                )
             }
             key(darkTheme, contrast) {
-                val initial = remember { (themeColor to paletteStyle) to generateScheme() }
+                val initial =
+                    remember(themeColorFromArtwork) { (themeColor to themeColorFromArtwork to paletteStyle) to generateScheme() }
                 val scheme by produceState(
                     initialValue = initial.second,
                     key1 = themeColor,
                     key2 = paletteStyle,
+                    key3 = themeColorFromArtwork,
                 ) {
                     value =
-                        if (initial.first == (themeColor to paletteStyle)) {
+                        if (initial.first == (themeColor to themeColorFromArtwork to paletteStyle)) {
                             initial.second
                         } else {
                             withContext(Dispatchers.Default) { generateScheme() }
@@ -142,19 +182,21 @@ fun MetrolistTheme(
     val animatedColorScheme = animateColorScheme(colorScheme, motionScheme)
     val background = colorScheme.surface.toArgb()
     DisposableEffect(context, background) {
-        context.findActivity()?.window?.setBackgroundDrawable(ColorDrawable(background))
+        context.findActivity()?.window?.setBackgroundDrawable(background.toDrawable())
         onDispose { }
     }
 
-    MaterialExpressiveTheme(
-        colorScheme = animatedColorScheme,
-        typography = getAppTypography(),
-        shapes = rememberMetrolistShapes(),
-        motionScheme = motionScheme,
-    ) {
-        CompositionLocalProvider(LocalIsTv provides isTv) {
-            MetrolistHapticsProvider {
-                FocusOutlineProvider(enabled = isTv, content = content)
+    CompositionLocalProvider(LocalPlayerDarkThemeColorScheme provides playerDarkColorScheme) {
+        MaterialExpressiveTheme(
+            colorScheme = animatedColorScheme,
+            typography = getAppTypography(),
+            shapes = rememberMetrolistShapes(),
+            motionScheme = motionScheme,
+        ) {
+            CompositionLocalProvider(LocalIsTv provides isTv) {
+                MetrolistHapticsProvider {
+                    FocusOutlineProvider(enabled = isTv, content = content)
+                }
             }
         }
     }

@@ -82,7 +82,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.ExpressiveMiniPlayerButton
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.settings.expressiveMiniPlayerButtons
 import com.metrolist.shared.ui.components.AudioVisualizerBars
 import com.metrolist.shared.ui.components.PlayerSheetSurface
@@ -132,6 +132,9 @@ fun ExpressiveMiniPlayer(
     onSubscribeToggle: (() -> Unit)?,
     onAddToPlaylist: (() -> Unit)?,
     onDpadExpand: () -> Unit = onExpand,
+    // Swipes always change track, even where the buttons seek within a podcast episode.
+    onSwipeNext: () -> Unit = onSkipNext,
+    onSwipePrevious: () -> Unit = onSkipPrevious,
     playbackActionLabel: String? = null,
     playbackActionIcon: ImageVector? = null,
 ) {
@@ -158,10 +161,11 @@ fun ExpressiveMiniPlayer(
     val artworkMotionEnabled =
         settings.expressiveMiniPlayerCookieArtwork && settings.expressiveMiniPlayerShapeMotion &&
             artworkMotionScale > 0f && !rememberReducedMotion()
-    val artworkShapeRotation by rememberArtworkShapeRotation(
-        spinning = active && isPlaying,
-        motionEnabled = artworkMotionEnabled,
-    )
+    val artworkShapeRotation =
+        rememberArtworkShapeRotation(
+            spinning = active && isPlaying,
+            motionEnabled = artworkMotionEnabled,
+        )
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     val playLabel = playbackActionLabel ?: stringResource(if (isPlaying) Res.string.pause else Res.string.play)
     var isFocused by remember { mutableStateOf(false) }
@@ -190,9 +194,9 @@ fun ExpressiveMiniPlayer(
                                 onDragEnd = {
                                     val logical = if (layoutDirection == LayoutDirection.Rtl) -dragOffsetX else dragOffsetX
                                     if (logical < -swipeThresholdPx && canSkipNext) {
-                                        onSkipNext()
+                                        onSwipeNext()
                                     } else if (logical > swipeThresholdPx && canSkipPrevious) {
-                                        onSkipPrevious()
+                                        onSwipePrevious()
                                     }
                                     val from = dragOffsetX
                                     scope.launch {
@@ -241,7 +245,7 @@ fun ExpressiveMiniPlayer(
                         modifier =
                             Modifier
                                 .size(artworkSize)
-                                .graphicsLayer { rotationZ = if (useVinyl) 0f else artworkShapeRotation }
+                                .graphicsLayer { rotationZ = if (useVinyl) 0f else artworkShapeRotation.value }
                                 .clip(artworkShape)
                                 .then(
                                     if (settings.expressiveMiniPlayerArtworkPlayback) {
@@ -264,7 +268,7 @@ fun ExpressiveMiniPlayer(
                                 Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        rotationZ = if (useVinyl) vinylSpin else -artworkShapeRotation
+                                        rotationZ = if (useVinyl) vinylSpin else -artworkShapeRotation.value
                                     },
                         ) {
                             AsyncImage(
@@ -334,7 +338,7 @@ fun ExpressiveMiniPlayer(
                         )
                     }
                     Text(
-                        text = song.artists.joinToString { it.displayName },
+                        text = song.artists.displayNames(),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, letterSpacing = 0.sp),
                         color = onContainer.copy(alpha = 0.7f),
                         maxLines = 1,

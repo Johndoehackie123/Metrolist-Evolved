@@ -48,8 +48,10 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.refetchSongMetadata
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.playback.fromPlaylist
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.menu.BuiltinPlaylistMenu
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.utils.ShareUrls
@@ -141,7 +143,7 @@ internal fun HomeItemMenu(
         playNext: Boolean,
     ) {
         withCollectionSongs(item) { songs ->
-            playerConnection?.addToQueue(songs, playNext)
+            playerConnection?.addToQueue(songs.fromPlaylist((item as? PlaylistItem)?.id), playNext)
         }
     }
 
@@ -151,7 +153,7 @@ internal fun HomeItemMenu(
                 val song = item as? SongItem ?: (item as EpisodeItem).toSongItem()
                 SongMenu(
                     song = song,
-                    isLiked = SongLikeState.isLiked(song.id),
+                    isLiked = SongLikeState.isLikedAsState(song.id),
                     onDismiss = { onDismiss() },
                     onPlay = { playSong(song, playerConnection, scope, startVideo = false) },
                     onStartRadio = { playerConnection?.startRadio(song) },

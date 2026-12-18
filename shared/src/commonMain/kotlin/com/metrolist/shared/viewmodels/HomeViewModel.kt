@@ -1,6 +1,5 @@
 package com.metrolist.shared.viewmodels
 
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.auth.AuthManager
@@ -12,6 +11,14 @@ import com.metrolist.shared.db.entities.withoutHistoryArtistPlaceholder
 import com.metrolist.shared.db.historyChanges
 import com.metrolist.shared.db.refreshSpeedDialArtwork
 import com.metrolist.shared.deviceconnect.DeviceCrypto
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.albums
+import com.metrolist.shared.generated.resources.filter_featured_playlists
+import com.metrolist.shared.generated.resources.forgotten_favorites
+import com.metrolist.shared.generated.resources.keep_listening
+import com.metrolist.shared.generated.resources.most_viewed_videos
+import com.metrolist.shared.generated.resources.new_releases
+import com.metrolist.shared.generated.resources.quick_picks
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -22,10 +29,10 @@ import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
-import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.YouTubeRequestError
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.filterPodcastChips
@@ -47,11 +54,15 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AUTO_PLAYLIST_ICON_LIKED
 import com.metrolist.shared.ui.screens.HomeShelfCache
+import com.metrolist.shared.ui.screens.HomeShelfTitles
+import com.metrolist.shared.ui.screens.legacyVisibilityKey
+import com.metrolist.shared.ui.screens.speedDialHiddenItemIds
+import com.metrolist.shared.ui.screens.visibilityKey
+import com.metrolist.shared.ui.toYouTubeRequestError
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.getCurrentTimeMillis
 import com.metrolist.shared.utils.withArtworkCacheRevision
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
-import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -75,12 +86,13 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
+import kotlin.random.Random
 import kotlin.time.TimeSource
 
 private const val HOME_CHIP_FRESHNESS_MS = 120_000L
@@ -239,7 +251,6 @@ internal suspend fun <T> homeRequestResult(
 class HomeViewModel(
     private val database: MusicDatabase,
     private val scope: CoroutineScope,
-    private val httpClient: HttpClient = GlobalYouTube.client,
     var likedSongsName: String,
 ) {
     val shelfCache = HomeShelfCache()
@@ -253,10 +264,9 @@ class HomeViewModel(
             _uiState,
             database
                 .dao()
-                .albumsLikedByCreateDateAsc()
-                .map { albums ->
-                    albums.mapTo(mutableSetOf()) { it.album.id }
-                }.distinctUntilChanged(),
+                .bookmarkedAlbumIds()
+                .map { it.toSet() }
+                .distinctUntilChanged(),
             snapshotFlow { Settings.shared.hiddenHomeItemsJson }.map { HomeContentFilter(HiddenHomeItems.all()) },
         ) { state, savedAlbumIds, homeFilter ->
             state
@@ -284,6 +294,11 @@ class HomeViewModel(
         GlobalYouTube.innerTube.locale.let { "${it.hl}:${it.gl}" }
 
     @Volatile private var speedDialRecommendationItems: List<YTItem> = emptyList()
+
+    // Full candidate pool of the last unfiltered load, kept so visibility changes can pick again without a reload.
+    @Volatile private var speedDialPool: SpeedDialPool? = null
+
+    @Volatile private var speedDialShuffleSeed: Long? = null
     private var paginationJob: Job? = null
     private var loadJob: Job? = null
     private val quickPicksRebuildMutex = Mutex()
@@ -339,6 +354,14 @@ class HomeViewModel(
                         _uiState.first { it.canRebuildQuickPicks() }
                     } while (!rebuildQuickPicks())
                 }
+        }
+        scope.launch {
+            // Hidden shelves, Hide from Home and blocks decide which candidates are eligible, so pick again from the retained pool.
+            combine(
+                snapshotFlow { Settings.shared.homeSectionVisibility },
+                snapshotFlow { Settings.shared.hiddenHomeItemsJson },
+                BlockedContent.version,
+            ) { _, _, _ -> }.drop(1).collectLatest { reselectSpeedDial() }
         }
         scope.launch {
             val cacheStart = TimeSource.Monotonic.markNow()
@@ -450,11 +473,11 @@ class HomeViewModel(
                     }
                     cachedAllContent =
                         cachedAllContent?.let { cached ->
-                            cached.withSpeedDialPins(pinned, cached.speedDialUnpinnedItems())
+                            cached.withSpeedDialPins(pinned, speedDialRecommendationsFor(cached))
                         }
                     publishedPrimaryAllContent.update { primary ->
                         primary?.let { (generation, state) ->
-                            generation to state.withSpeedDialPins(pinned, state.speedDialUnpinnedItems())
+                            generation to state.withSpeedDialPins(pinned, speedDialRecommendationsFor(state))
                         }
                     }
                     publishedPrimaryChipContent.update { primary ->
@@ -607,6 +630,7 @@ class HomeViewModel(
                             cachedAllContent = null
                             cachedSelectedChipContent = null
                             speedDialRecommendationItems = emptyList()
+                            speedDialPool = null
                             latestSpeedDialItemMetadata = emptyMap()
                             Settings.shared.lastHomePageJson = ""
                             _uiState.value = HomeUiState(isLoading = true)
@@ -948,25 +972,42 @@ class HomeViewModel(
                             "metadata merge localSongs=${localSongMetadata.size} homeSections=${homeSections.size} " +
                                 "speedDialSections=${speedDialSections.size}",
                         )
-                        val speedDialRecommendations =
+                        val keepListeningGate = SpeedDialGate("keep_listening", getString(Res.string.keep_listening))
+                        val quickPicksGate = SpeedDialGate("quick_picks", getString(Res.string.quick_picks))
+                        val speedDialHeardInShortsIds = speedDialSections.heardInShortsItemIds()
+                        val (listenAgainSections, otherSpeedDialSections) =
+                            speedDialSections
+                                .filterNot(HomeSection::isQuickPicksSection)
+                                .partition { it.browseId?.startsWith("FEmusic_listen_again") == true }
+
+                        fun HomeSection.speedDialGate() = SpeedDialGate(visibilityKey, title, legacyVisibilityKey)
+                        val newSpeedDialPool =
                             if (isFiltered) {
-                                emptyList()
+                                null
                             } else {
-                                speedDialRecommendations(
-                                    quickPicks = findQuickPickSongs(speedDialSections),
-                                    otherShelves =
-                                        speedDialSections
-                                            .filterNot(HomeSection::isQuickPicksSection)
-                                            .map { it.items },
-                                    localFallback = localKeepListening + localQuickPicks,
+                                SpeedDialPool(
+                                    listenAgain =
+                                        listenAgainSections.map {
+                                            SpeedDialShelf(it.items, listOf(keepListeningGate, it.speedDialGate()))
+                                        },
+                                    quickPicks =
+                                        speedDialSections.filter(HomeSection::isQuickPicksSection).map {
+                                            SpeedDialShelf(
+                                                it.items
+                                                    .filterIsInstance<SongItem>()
+                                                    .filterNot { canonicalHomeItemId(it) in speedDialHeardInShortsIds },
+                                                listOf(quickPicksGate, it.speedDialGate()),
+                                            )
+                                        },
+                                    localHistory =
+                                        listOf(
+                                            SpeedDialShelf(localKeepListening, listOf(keepListeningGate)),
+                                            SpeedDialShelf(localQuickPicks, listOf(quickPicksGate)),
+                                        ),
+                                    otherShelves = otherSpeedDialSections.map { SpeedDialShelf(it.items, listOf(it.speedDialGate())) },
                                     excludedPlaylistIds = userPlaylistIds,
-                                ).let { if (isRefresh) it.shuffled() else it }
+                                )
                             }
-                        val speedDialItems =
-                            buildSpeedDialItems(
-                                pinned = if (isFiltered) emptyList() else localSpeedDial,
-                                recommendations = speedDialRecommendations,
-                            )
                         if (generation != contentLoadGeneration ||
                             sessionKey != GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()
                         ) {
@@ -975,10 +1016,10 @@ class HomeViewModel(
                         if (!isCurrentHomeLibraryRevision(userPlaylistsSnapshot.revision, librarySnapshotRevision)) {
                             throw HomeLibraryRevisionChangedException()
                         }
-                        if (!isFiltered) speedDialRecommendationItems = speedDialRecommendations
+                        val shuffleSeed = if (isRefresh) Random.nextLong() else null
 
                         val loadingMoods = sections.needsHomeMoodsFallback(signedIn, isFiltered, homePageData.continuation)
-                        val loadedState =
+                        val baseState =
                             _uiState.value.copy(
                                 contentLocaleSignature = currentContentLocaleSignature(),
                                 sessionKey = sessionKey,
@@ -1005,8 +1046,6 @@ class HomeViewModel(
                                 newReleases = newReleasesFrom(sections).distinctBy(::canonicalHomeItemId),
                                 keepListening = keepListening,
                                 forgottenFavorites = forgottenFavorites,
-                                speedDialItems = speedDialItems.distinctBy(::canonicalHomeItemId),
-                                speedDialPinnedIds = if (isFiltered) emptyList() else localSpeedDial.map { it.id },
                                 communityPlaylist = youtubeMusicEditorialPlaylists.distinctBy(::canonicalHomeItemId),
                                 moodsAndGenres = findMoodsAndGenresByBrowseId(sections),
                                 podcasts =
@@ -1021,6 +1060,23 @@ class HomeViewModel(
                                 userPlaylists = userPlaylists,
                                 sections = uncategorizedHomeSections(sections),
                                 recentlyPlayed = emptyList(),
+                            )
+                        val pinnedSpeedDial = if (isFiltered) emptyList() else localSpeedDial
+                        val speedDialCandidates =
+                            newSpeedDialPool
+                                ?.let { selectSpeedDialRecommendations(it, baseState, shuffleSeed, pinnedSpeedDial) }
+                                .orEmpty()
+                        if (newSpeedDialPool != null) {
+                            speedDialPool = newSpeedDialPool
+                            speedDialShuffleSeed = shuffleSeed
+                            speedDialRecommendationItems = speedDialCandidates
+                        }
+                        val loadedState =
+                            baseState.copy(
+                                speedDialItems =
+                                    buildSpeedDialItems(pinned = pinnedSpeedDial, recommendations = speedDialCandidates)
+                                        .distinctBy(::canonicalHomeItemId),
+                                speedDialPinnedIds = pinnedSpeedDial.map { it.id },
                             )
                         try {
                             quickPicksRebuildMutex.withLock {
@@ -1073,6 +1129,7 @@ class HomeViewModel(
                             )
                         }
                     } catch (e: Exception) {
+                        val errorMessage = e.toYouTubeRequestError()
                         quickPicksRebuildMutex.withLock {
                             if (generation != contentLoadGeneration ||
                                 sessionKey != GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()
@@ -1107,7 +1164,7 @@ class HomeViewModel(
                                             primaryContinuation = primaryContinuation,
                                             primaryContentPublished = true,
                                         ),
-                                    error = e.message.orEmpty(),
+                                    error = errorMessage,
                                 )
                             val failedState =
                                 currentState.copy(
@@ -1127,7 +1184,7 @@ class HomeViewModel(
                                                 primaryContentPublished = primaryContentPublished,
                                             )
                                         },
-                                    error = e.message.orEmpty(),
+                                    error = errorMessage,
                                 )
                             _uiState.value = failedState
                             if (!isFiltered) {
@@ -1419,7 +1476,7 @@ class HomeViewModel(
                     personalizedSection(apiQuickPicks, localQuickPicks, isFiltered)
                 }.filterNot { canonicalHomeItemId(it) in heardInShortsIds }
                     .distinctBy(::canonicalHomeItemId)
-            val filteredQuickPicks = BlockedContent.filterSongs(quickPicks, BlockedContent.snapshot())
+            val filteredQuickPicks = BlockedContent.filterSongs(quickPicks, BlockedContent.feedSnapshot())
             var publishedQuickPicks = filteredQuickPicks
             _uiState.update { current ->
                 if (generation == contentLoadGeneration && current.canRebuildQuickPicks() && current.selectedChip == selectedChip) {
@@ -1474,7 +1531,7 @@ class HomeViewModel(
             }.filterNot { canonicalHomeItemId(it) in heardInShortsIds }
                 .distinctBy(::canonicalHomeItemId)
         cachedAllContent =
-            cached.copy(quickPicks = BlockedContent.filterSongs(quickPicks, BlockedContent.snapshot()))
+            cached.copy(quickPicks = BlockedContent.filterSongs(quickPicks, BlockedContent.feedSnapshot()))
     }
 
     private fun HomeUiState.withMergedSections(
@@ -1703,8 +1760,7 @@ class HomeViewModel(
                 )
             val userPlaylistIds = restored.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
             speedDialRecommendationItems =
-                restored
-                    .speedDialUnpinnedItems()
+                speedDialRecommendationsFor(restored)
                     .filterNot { item ->
                         item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in userPlaylistIds)
                     }
@@ -1861,6 +1917,17 @@ class HomeViewModel(
         val updated = song.copy(thumbnail = song.thumbnail.withArtworkCacheRevision(++artworkCacheRevision))
         latestSpeedDialItemMetadata += updated.id to updated
         speedDialRecommendationItems = speedDialRecommendationItems.withUpdatedSongItems(updated)
+        speedDialPool =
+            speedDialPool?.let { pool ->
+                fun List<SpeedDialShelf>.withUpdatedSong() = map { SpeedDialShelf(it.items.withUpdatedSongItems(updated), it.gates) }
+                SpeedDialPool(
+                    listenAgain = pool.listenAgain.withUpdatedSong(),
+                    quickPicks = pool.quickPicks.withUpdatedSong(),
+                    localHistory = pool.localHistory.withUpdatedSong(),
+                    otherShelves = pool.otherShelves.withUpdatedSong(),
+                    excludedPlaylistIds = pool.excludedPlaylistIds,
+                )
+            }
         _uiState.update { it.withUpdatedSongMetadata(updated) }
         publishedPrimaryAllContent.update { primary ->
             primary?.let { (generation, snapshot) ->
@@ -1965,6 +2032,68 @@ class HomeViewModel(
             ).sections
     }
 
+    private suspend fun selectSpeedDialRecommendations(
+        pool: SpeedDialPool,
+        state: HomeUiState,
+        shuffleSeed: Long?,
+        pinned: List<SpeedDialItem>,
+    ): List<YTItem> {
+        val titles =
+            HomeShelfTitles(
+                keepListening = getString(Res.string.keep_listening),
+                quickPicks = getString(Res.string.quick_picks),
+                forgottenFavorites = getString(Res.string.forgotten_favorites),
+                newReleases = getString(Res.string.new_releases),
+                charts = getString(Res.string.most_viewed_videos),
+                albumCharts = getString(Res.string.albums),
+                editorialPlaylists = getString(Res.string.filter_featured_playlists),
+            )
+        val filter = HomeContentFilter(HiddenHomeItems.all())
+        val blocks = BlockedContent.feedSnapshot()
+        val userPlaylistIds = state.userPlaylists.mapTo(mutableSetOf()) { it.id.removePrefix("VL") }
+        val eligible =
+            pool.eligible(
+                isGateVisible = { Settings.shared.shouldShowHomeSection(it.key, it.title, it.legacyKey) },
+                hiddenItemIds =
+                    speedDialHiddenItemIds(state, titles) { key, title, legacyKey ->
+                        Settings.shared.shouldShowHomeSection(key, title, legacyKey)
+                    },
+                isExcluded = {
+                    filter.hides(it) || BlockedContent.isBlocked(it, blocks) ||
+                        (it is PlaylistItem && canonicalHomeItemId(it) in userPlaylistIds)
+                },
+            )
+        return if (shuffleSeed != null) {
+            eligible.shuffledWithinSpeedDial(
+                pinnedIds = pinned.mapTo(mutableSetOf()) { canonicalHomeItemId(it.toYTItem()) },
+                random = Random(shuffleSeed),
+            )
+        } else {
+            eligible
+        }
+    }
+
+    // Picks Speed Dial again from the retained pool after a visibility, Hide from Home or block change.
+    private suspend fun reselectSpeedDial() {
+        val pool = speedDialPool ?: return
+        val pins = latestSpeedDialPins
+        val seed = speedDialShuffleSeed
+        val recommendations =
+            selectSpeedDialRecommendations(pool, cachedAllContent ?: _uiState.value, seed, pins)
+        speedDialRecommendationItems = recommendations
+        _uiState.update { state ->
+            if (shouldApplyGlobalSpeedDialPins(state.selectedChip)) {
+                state.withSpeedDialPins(pins, recommendations).withoutBlockedContent()
+            } else {
+                state
+            }
+        }
+        cachedAllContent = cachedAllContent?.withSpeedDialPins(pins, recommendations)
+        publishedPrimaryAllContent.update { primary ->
+            primary?.let { (generation, state) -> generation to state.withSpeedDialPins(pins, recommendations) }
+        }
+    }
+
     private fun buildSpeedDialItems(
         pinned: List<SpeedDialItem>,
         recommendations: List<YTItem>,
@@ -1977,6 +2106,10 @@ class HomeViewModel(
                 ),
             recommendations = recommendations,
         )
+
+    // With a retained pool, unpinning promotes the next candidate in priority order; otherwise only the shown items are known.
+    private fun speedDialRecommendationsFor(state: HomeUiState): List<YTItem> =
+        if (speedDialPool != null) speedDialRecommendationItems else state.speedDialUnpinnedItems()
 
     private fun HomeUiState.speedDialUnpinnedItems(): List<YTItem> = speedDialItems.filterNot { it.id in speedDialPinnedIds }
 
@@ -2058,7 +2191,7 @@ class HomeViewModel(
         val isAllContentPending: Boolean = false,
         val isLoadingMore: Boolean = false,
         val loadMoreError: Boolean = false,
-        val error: String? = null,
+        @Transient val error: YouTubeRequestError? = null,
         val selectedFilter: String? = null,
         val selectedChip: Chip? = null,
         val chips: List<Chip> = emptyList(),
@@ -2379,7 +2512,7 @@ internal fun HomeViewModel.HomeUiState.withCurrentHomeLoadState(currentState: Ho
     )
 
 internal fun HomeViewModel.HomeUiState.withoutBlockedContent(): HomeViewModel.HomeUiState {
-    val snapshot = BlockedContent.snapshot()
+    val snapshot = BlockedContent.feedSnapshot()
     return copy(
         data = data?.let { BlockedContent.filterSections(it, snapshot) },
         discoverySections = BlockedContent.filterSections(discoverySections, snapshot),
@@ -2470,6 +2603,7 @@ internal data class HomeSessionIdentity(
     val cookie: String?,
     val visitorData: String?,
     val dataSyncId: String?,
+    val delegatedSessionId: String?,
     val authUser: String,
     val useLoginForBrowse: Boolean,
     val regionOverrideActive: Boolean,
@@ -2480,6 +2614,7 @@ internal fun InnerTube.SessionSnapshot.homeSessionIdentity(): HomeSessionIdentit
         cookie = cookie,
         visitorData = visitorData.takeUnless { regionOverrideActive },
         dataSyncId = dataSyncId,
+        delegatedSessionId = delegatedSessionId,
         authUser = authUser,
         useLoginForBrowse = useLoginForBrowse,
         regionOverrideActive = regionOverrideActive,
@@ -2583,10 +2718,10 @@ private fun homeFilterIdentity() =
         artists = BlockedContent.artists().mapTo(mutableSetOf()) { "${it.id}:${it.name}" },
         settings =
             Settings.shared.run {
-                listOf(explicitOnly, hideExplicit && !explicitOnly, hideVideoSongs, hideNonMusicalVideos, hidePodcasts)
+                listOf(explicitOnly, hideExplicit && !explicitOnly, hideVideoSongs, hideNonMusicalVideos, hidePodcasts, blockAiSlopArtists)
             },
         minimumDuration = Settings.shared.run { if (hideShortSongs) minimumSongDurationSeconds.toLong() else 0L },
-        aiArtists = Settings.shared.run { if (blockAiSlopArtists) AiSlopBlocklist.parse(aiSlopBlocklistCache) else emptySet() },
+        aiArtists = AiSlopBlocklist.activeEntries,
     )
 
 internal fun <K, T> boundedHomeChipCache(
@@ -2623,6 +2758,7 @@ internal fun InnerTube.SessionSnapshot.homeCacheSessionKey(): String =
                             regionOverrideActive
                         },
                         dataSyncId,
+                        delegatedSessionId,
                         authUser,
                         useLoginForBrowse.toString(),
                         regionOverrideActive.toString(),
@@ -2663,7 +2799,7 @@ internal fun classicQuickPicks(
     localForgottenFavorites: List<SongItem>,
     excludedIds: Set<String> = emptySet(),
 ): List<SongItem> {
-    val blocked = BlockedContent.snapshot()
+    val blocked = BlockedContent.feedSnapshot()
 
     fun music(songs: List<SongItem>): List<SongItem> =
         BlockedContent

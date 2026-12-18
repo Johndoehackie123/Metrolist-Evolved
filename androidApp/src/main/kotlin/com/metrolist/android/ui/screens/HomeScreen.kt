@@ -7,7 +7,6 @@
 
 package com.metrolist.android.ui.screens
 
-import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -15,14 +14,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
@@ -49,9 +45,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -61,8 +57,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,13 +65,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalStartupPresentation
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.tabContentTopPadding
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.handleItemClick
+import com.metrolist.android.ui.menu.MediaMenuBottomSheet
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.HomeViewModel
-import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
@@ -91,6 +85,7 @@ import com.metrolist.shared.generated.resources.refreshing
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.generated.resources.unpin_from_speed_dial
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -100,9 +95,13 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ExpressiveHomeHeroCard
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
+import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.localizedYouTubeRequestError
+import com.metrolist.shared.ui.menu.MediaMenuModel
+import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.HomeShelf
@@ -118,6 +117,8 @@ import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+
+private val AlwaysEnabledHomeItem: (YTItem) -> Boolean = { true }
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -155,17 +156,26 @@ fun HomeScreen(
     val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
     val networkState by PlaybackNetworkStateStore.state.collectAsStateWithLifecycle()
-    val cachedSongIds by remember(database) {
-        database
-            .dao()
-            .cachedAudioIds()
-            .map { it.toSet() }
-            .distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = emptySet())
     val isOffline = !networkState.connected
-    val isHomeItemEnabled: (YTItem) -> Boolean = { item ->
-        !isOffline || item.isAvailableOffline(cachedSongIds)
-    }
+    val cachedSongIds by remember(database, isOffline) {
+        if (isOffline) {
+            database
+                .dao()
+                .cachedAudioIds()
+                .map { it.toSet() }
+                .distinctUntilChanged()
+        } else {
+            emptyFlow()
+        }
+    }.collectAsStateWithLifecycle(initialValue = emptySet())
+    val isHomeItemEnabled: (YTItem) -> Boolean =
+        remember(isOffline, cachedSongIds) {
+            if (!isOffline) {
+                AlwaysEnabledHomeItem
+            } else {
+                { item -> item.isAvailableOffline(cachedSongIds) }
+            }
+        }
 
     val listState = rememberLazyListState()
 
@@ -181,11 +191,10 @@ fun HomeScreen(
 
     var selectedMenuItem by remember { mutableStateOf<YTItem?>(null) }
     var showSpeedDialSurpriseMenu by remember { mutableStateOf(false) }
-    val authManager = remember { AuthManager() }
     var isRefreshing by remember { mutableStateOf(false) }
     val showTopRefreshIndicator = isRefreshing || uiState.isRefreshing
     val isTv = LocalIsTv.current
-    var showFloatingActions by remember { mutableStateOf(true) }
+    val showFloatingActions = remember { mutableStateOf(true) }
     val fabNestedScrollConnection =
         remember {
             object : NestedScrollConnection {
@@ -195,8 +204,8 @@ fun HomeScreen(
                 ): Offset {
                     if (source == NestedScrollSource.UserInput) {
                         when {
-                            available.y < -1f -> showFloatingActions = false
-                            available.y > 1f -> showFloatingActions = true
+                            available.y < -1f -> if (showFloatingActions.value) showFloatingActions.value = false
+                            available.y > 1f -> if (!showFloatingActions.value) showFloatingActions.value = true
                         }
                     }
                     return Offset.Zero
@@ -207,7 +216,6 @@ fun HomeScreen(
     val selectedChip = uiState.selectedChip
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val enablePullToRefresh = !isTv
     val topPadding = tabContentTopPadding()
 
@@ -230,55 +238,93 @@ fun HomeScreen(
         )
     }
 
-    val homeContent: @Composable () -> Unit = {
-        val sharedText = homeContentText()
-        val onHomeItemClick: (YTItem) -> Unit = { item ->
-            handleItemClick(
-                item,
-                onNavigateToAlbum,
-                onNavigateToArtist,
-                onNavigateToPlaylist,
-                onNavigateToPodcast,
-                playerConnection,
-                scope,
-                onNavigateToBrowse,
-                startVideo = false,
-            )
+    val currentPlayerConnection by rememberUpdatedState(playerConnection)
+    val currentOnNavigateToAlbum by rememberUpdatedState(onNavigateToAlbum)
+    val currentOnNavigateToArtist by rememberUpdatedState(onNavigateToArtist)
+    val currentOnNavigateToPlaylist by rememberUpdatedState(onNavigateToPlaylist)
+    val currentOnNavigateToPodcast by rememberUpdatedState(onNavigateToPodcast)
+    val currentOnNavigateToBrowse by rememberUpdatedState(onNavigateToBrowse)
+    val currentOnNavigateToVideoBrowse by rememberUpdatedState(onNavigateToVideoBrowse)
+    val sharedText = homeContentText()
+    val currentSharedText by rememberUpdatedState(sharedText)
+    val onHomeItemClick: (YTItem) -> Unit =
+        remember(scope) {
+            { item ->
+                handleItemClick(
+                    item,
+                    currentOnNavigateToAlbum,
+                    currentOnNavigateToArtist,
+                    currentOnNavigateToPlaylist,
+                    currentOnNavigateToPodcast,
+                    currentPlayerConnection,
+                    scope,
+                    currentOnNavigateToBrowse,
+                    startVideo = false,
+                )
+            }
         }
+    val onVideoItemClick: (YTItem) -> Unit =
+        remember(scope) {
+            { item ->
+                when (item) {
+                    is SongItem -> playSong(item, currentPlayerConnection, scope)
+                    is BrowseItem -> currentOnNavigateToVideoBrowse(item.id, item.params, item.title)
+                    else -> Unit
+                }
+            }
+        }
+    val onSpeedDialItemClick: (YTItem) -> Unit =
+        remember(onHomeItemClick) {
+            { item ->
+                if (item is SongItem) {
+                    currentPlayerConnection?.startRadio(item)
+                } else {
+                    onHomeItemClick(item)
+                }
+            }
+        }
+    val onItemLongClick: (YTItem) -> Unit = remember { { selectedMenuItem = it } }
+    val onShuffleSongs: (List<SongItem>) -> Unit =
+        remember {
+            { songs -> currentPlayerConnection?.shuffleQueue(songs, queueTitle = currentSharedText.shuffle) }
+        }
+    val onPlaySongs: (List<SongItem>) -> Unit =
+        remember {
+            { songs -> currentPlayerConnection?.playQueue(songs, queueTitle = currentSharedText.quickPicks) }
+        }
+    val onPlayAlbum: (AlbumItem) -> Unit =
+        remember {
+            { album -> currentPlayerConnection?.playAlbum(album.id, album.title) }
+        }
+    val onShowSurpriseMenu: () -> Unit = remember { { showSpeedDialSurpriseMenu = true } }
+    val currentSongId = remember(currentSong) { derivedStateOf { currentSong.value?.id } }
+
+    val homeContent: @Composable () -> Unit = {
+        val layoutTrackModifier =
+            if (startupPresentation != null && !startupPresentation.homeLaidOut) {
+                Modifier.onPlaced { startupPresentation.homeLaidOut = true }
+            } else {
+                Modifier
+            }
         HomeContent(
             uiState = uiState,
             shelfCache = viewModel.shared.shelfCache,
             onLoadMore = viewModel.shared::loadMoreSections,
             text = sharedText,
-            onVideoItemClick = { item ->
-                when (item) {
-                    is SongItem -> playSong(item, playerConnection, scope)
-                    is BrowseItem -> onNavigateToVideoBrowse(item.id, item.params, item.title)
-                    else -> Unit
-                }
-            },
+            onVideoItemClick = onVideoItemClick,
             onItemClick = onHomeItemClick,
-            onSpeedDialItemClick = { item ->
-                if (item is SongItem) {
-                    playerConnection?.startRadio(item)
-                } else {
-                    onHomeItemClick(item)
-                }
-            },
-            onItemLongClick = { selectedMenuItem = it },
-            onShuffleSongs = { songs -> playerConnection?.shuffleQueue(songs, queueTitle = sharedText.shuffle) },
-            onPlaySongs = { songs -> playerConnection?.playQueue(songs, queueTitle = sharedText.quickPicks) },
+            onSpeedDialItemClick = onSpeedDialItemClick,
+            onItemLongClick = onItemLongClick,
+            onShuffleSongs = onShuffleSongs,
+            onPlaySongs = onPlaySongs,
             onLibraryClick = onNavigateToLibrary,
             onLocalShelfClick = onNavigateToHomeSection,
-            onArtistClick = { artistId -> onNavigateToArtist(artistId) },
-            onPlayAlbum = { album ->
-                playerConnection?.playAlbum(album.id, album.title)
-            },
+            onArtistClick = onNavigateToArtist,
+            onPlayAlbum = onPlayAlbum,
             isItemEnabled = isHomeItemEnabled,
-            onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
-            currentSongId = remember(currentSong) { derivedStateOf { currentSong.value?.id } },
+            onShowSurpriseMenu = onShowSurpriseMenu,
+            currentSongId = currentSongId,
             isPlaying = isPlaying,
-            isLandscape = isLandscape,
             speedDialSurpriseAtEndOfFirstPage = true,
             listState = listState,
             contentPadding =
@@ -289,11 +335,10 @@ fun HomeScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .onGloballyPositioned {
-                        startupPresentation?.homeLaidOut = true
-                    }.focusGroup()
+                    .then(layoutTrackModifier)
+                    .focusGroup()
                     .focusRestorer(),
-            header = {
+            header = { horizontalShelves ->
                 if (isTv) {
                     item(key = "tv_refresh") {
                         Button(
@@ -316,7 +361,7 @@ fun HomeScreen(
                 when {
                     uiState.showLoadingPlaceholder -> {
                         item(key = "home_loading") {
-                            HomeLoadingPlaceholder(isLandscape = isLandscape)
+                            HomeLoadingPlaceholder(horizontalShelves = horizontalShelves)
                         }
                     }
 
@@ -332,7 +377,10 @@ fun HomeScreen(
                                 modifier = Modifier.padding(16.dp),
                             ) {
                                 Text(stringResource(Res.string.error_occurred))
-                                ErrorBox(stringResource(Res.string.home_load_failed))
+                                ErrorBox(
+                                    uiState.error?.localizedYouTubeRequestError(Res.string.home_load_failed)
+                                        ?: stringResource(Res.string.home_load_failed),
+                                )
                                 TextButton(onClick = { viewModel.shared.refresh {} }, shapes = ButtonDefaults.shapes()) {
                                     Text(stringResource(Res.string.try_again))
                                 }
@@ -411,44 +459,13 @@ fun HomeScreen(
         }
 
         if (!isTv) {
-            AnimatedVisibility(
-                visible = (LocalIsTv.current || showFloatingActions),
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(
-                            bottom = floatingActionsBottomInset.value,
-                        ),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    SmallFloatingActionButton(
-                        onClick = onNavigateToRecognition,
-                        shape = RoundedCornerShape(8.dp),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.AudioCapture,
-                            contentDescription = stringResource(Res.string.recognize_music),
-                        )
-                    }
-                    FloatingActionButton(
-                        onClick = ::shuffleHomeContent,
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Rounded.Shuffle,
-                            contentDescription = stringResource(Res.string.shuffle),
-                        )
-                    }
-                }
-            }
+            HomeFloatingActions(
+                visibleState = showFloatingActions,
+                bottomInsetState = floatingActionsBottomInset,
+                onRecognizeMusic = onNavigateToRecognition,
+                onShuffle = ::shuffleHomeContent,
+                modifier = Modifier.align(Alignment.BottomEnd),
+            )
         }
     }
 
@@ -472,34 +489,74 @@ fun HomeScreen(
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
+private fun HomeFloatingActions(
+    visibleState: State<Boolean>,
+    bottomInsetState: State<Dp>,
+    onRecognizeMusic: () -> Unit,
+    onShuffle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visibleState.value,
+        enter = fadeIn() + slideInVertically { it / 2 },
+        exit = fadeOut() + slideOutVertically { it / 2 },
+        modifier = modifier.padding(bottom = bottomInsetState.value),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SmallFloatingActionButton(
+                onClick = onRecognizeMusic,
+                shape = RoundedCornerShape(8.dp),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.AudioCapture,
+                    contentDescription = stringResource(Res.string.recognize_music),
+                )
+            }
+            FloatingActionButton(
+                onClick = onShuffle,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Rounded.Shuffle,
+                    contentDescription = stringResource(Res.string.shuffle),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun HomeSpeedDialSurpriseMenu(
     isPinned: Boolean,
     onDismiss: () -> Unit,
     onSetPinned: (Boolean) -> Unit,
 ) {
-    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(
-                text = stringResource(Res.string.shuffle),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-            ListItem(
-                leadingContent = {
-                    Icon(
-                        if (isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
-                        contentDescription = null,
-                    )
-                },
-                modifier =
-                    Modifier.clickable {
-                        onSetPinned(!isPinned)
-                        onDismiss()
-                    },
-            ) {
-                Text(stringResource(if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial))
-            }
-        }
+    val model =
+        MediaMenuModel(
+            title = stringResource(Res.string.shuffle),
+            subtitle = null,
+            thumbnail = null,
+            fallbackIcon = MetrolistIcons.Rounded.Shuffle,
+            actionGroups =
+                listOf(
+                    listOf(
+                        PlayerMenuAction(
+                            icon = if (isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
+                            title = stringResource(if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial),
+                        ) {
+                            onSetPinned(!isPinned)
+                            onDismiss()
+                        },
+                    ),
+                ),
+        )
+    MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss) {
+        MediaMenuSheetContent(model)
     }
 }

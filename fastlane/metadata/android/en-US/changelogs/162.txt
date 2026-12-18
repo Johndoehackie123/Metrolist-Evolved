@@ -1,0 +1,6 @@
+Metrolist Evolved 14.6.0 syncs upstream Metrolist updates, rebuilt Android Auto, playback optimizations, and major bug fixes.
+
+• Rebuilt Android Auto with search, queue, and openable pinned playlists
+• Faster playback start, lower battery usage, crossfade improvements, and whole-song caching
+• Redesigned artist header, sleep timer, neural app icons, and Library filters/sorts
+• Fixed Android audio stalls, Android 17 background audio, Cast/DLNA/Sonos, and sync
