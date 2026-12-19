@@ -15,4 +15,7 @@
     <cache-path
         name="updates"
         path="updates/" />
+    <cache-path
+        name="shared_backups"
+        path="shared_backups/" />
 </paths>

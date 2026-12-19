@@ -59,6 +59,7 @@ import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.DesktopFontManager
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.pickDesktopFile
+import com.metrolist.desktop.window.supportsHyprlandMiniplayerPin
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_font_active
 import com.metrolist.shared.generated.resources.app_font_checking
@@ -288,14 +289,17 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         downloadingFont = option
                         failedFontDownload = null
                         scope.launch {
-                            DesktopFontManager.download(option).fold(
-                                onSuccess = {
-                                    installedFontOptions = installedFontOptions.orEmpty() + option
-                                    Settings.shared.appFont = option
-                                },
-                                onFailure = { failedFontDownload = option },
-                            )
-                            downloadingFont = null
+                            try {
+                                DesktopFontManager.download(option).fold(
+                                    onSuccess = {
+                                        installedFontOptions = installedFontOptions.orEmpty() + option
+                                        Settings.shared.appFont = option
+                                    },
+                                    onFailure = { failedFontDownload = option },
+                                )
+                            } finally {
+                                downloadingFont = null
+                            }
                         }
                     }
                 },
@@ -321,7 +325,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                             Desktop.getDesktop().open(logDir)
                         }.isFailure && (OsUtil.isLinux || OsUtil.isMac)
                     ) {
-                        runCatching { openUrl(logDir.toURI().toString()) }
+                        val _ = runCatching { openUrl(logDir.toURI().toString()) }
                     }
                 },
             ),
@@ -348,6 +352,9 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         LaunchedEffect(Unit) { focusRequester.requestFocus() }
+        val canPinMiniplayer by produceState(false) {
+            value = withContext(Dispatchers.IO) { supportsHyprlandMiniplayerPin() }
+        }
         val downloadedFiles = LibraryState.downloadedFiles
         val cachedSongIds by produceState(emptySet<String>()) {
             withContext(Dispatchers.IO) {
@@ -391,6 +398,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 host =
                     SharedSettingsHost(
                         platform = SettingsPlatform.DESKTOP,
+                        supportsHyprlandMiniplayerPin = canPinMiniplayer,
                         onSwitchYouTubeChannel = if (AuthState.isSignedIn) ({ UiState.showSwitchChannel = true }) else null,
                         lyricsPreview = { modifier ->
                             val song = PlayerState.currentTrack
@@ -467,6 +475,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 SettingsChangeEffect.CONTENT,
                                 SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE,
                                 SettingsChangeEffect.AUTO_DOWNLOAD_SAVED_COLLECTIONS,
+                                SettingsChangeEffect.AUTO_DOWNLOAD_PLAYLIST_ADDITIONS,
                                 SettingsChangeEffect.PLAYBACK_SPEED,
                                 SettingsChangeEffect.PLAYBACK_PITCH,
                                 -> {
