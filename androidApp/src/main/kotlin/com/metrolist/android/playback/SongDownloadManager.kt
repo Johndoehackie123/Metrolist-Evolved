@@ -19,6 +19,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.android.liveupdate.LiveUpdatesManager
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrProtocolException
@@ -555,38 +556,51 @@ class SongDownloadManager(
         val actionText = if (paused) R.string.download_resume_all else R.string.download_pause_all
         val actionIcon = if (paused) R.drawable.ic_notification_play else R.drawable.ic_notification_pause
 
-        return NotificationCompat
-            .Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(
-                downloadingTitle
-                    ?: context.getString(
-                        if (paused) R.string.download_notification_paused else R.string.download_notification_title,
+        val builder =
+            NotificationCompat
+                .Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(
+                    downloadingTitle
+                        ?: context.getString(
+                            if (paused) R.string.download_notification_paused else R.string.download_notification_title,
+                        ),
+                ).setContentText(
+                    context.resources.getQuantityString(
+                        R.plurals.download_notification_progress,
+                        requests.size,
+                        completedCount,
+                        requests.size,
+                        failedCount,
                     ),
-            ).setContentText(
-                context.resources.getQuantityString(
-                    R.plurals.download_notification_progress,
-                    requests.size,
-                    completedCount,
-                    requests.size,
-                    failedCount,
-                ),
-            ).setSubText(downloadingTitle?.let { context.getString(R.string.download_notification_title) })
-            .setContentIntent(openAppPendingIntent())
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setProgress(
-                maxProgress,
-                processedProgress,
-                indeterminate,
-            ).addAction(actionIcon, context.getString(actionText), actionPendingIntent(action))
-            .addAction(
-                R.drawable.ic_notification_close,
-                context.getString(R.string.download_cancel_all),
-                cancelAllPendingIntent(),
-            ).build()
+                ).setSubText(downloadingTitle?.let { context.getString(R.string.download_notification_title) })
+                .setContentIntent(openAppPendingIntent())
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .addAction(actionIcon, context.getString(actionText), actionPendingIntent(action))
+                .addAction(
+                    R.drawable.ic_notification_close,
+                    context.getString(R.string.download_cancel_all),
+                    cancelAllPendingIntent(),
+                )
+        val shortCountStatus =
+            if (!paused && requests.isNotEmpty()) {
+                val overallPercent = ((processedProgress.toLong() * 100L) / maxProgress.toLong()).coerceIn(0L, 100L)
+                "$overallPercent%"
+            } else {
+                null
+            }
+        LiveUpdatesManager.applyTaskProgressLiveUpdate(
+            builder = builder,
+            current = processedProgress,
+            max = maxProgress,
+            indeterminate = indeterminate,
+            shortStatus = shortCountStatus,
+            enabled = !paused && Settings.shared.liveUpdatesEnabled && Settings.shared.liveUpdatesProgressTasks,
+        )
+        return builder.build()
     }
 
     private fun showAggregateNotification(force: Boolean = false) {

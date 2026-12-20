@@ -34,6 +34,7 @@ import com.metrolist.android.backup.BackupRestoreManager
 import com.metrolist.android.carlights.CarLights
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.di.appModule
+import com.metrolist.android.liveupdate.LiveUpdatesManager
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.LegacyInstallMigration
 import com.metrolist.android.onboarding.OnboardingManager
@@ -369,6 +370,7 @@ class App :
                 .build(),
         )
         AndroidPlaylistImportNotifier.ensureChannel(this)
+        LiveUpdatesManager.ensurePlaybackChannel(this)
         LastFmSessionNotification.register(this)
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)

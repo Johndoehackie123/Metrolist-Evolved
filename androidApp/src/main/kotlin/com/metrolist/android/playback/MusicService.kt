@@ -67,6 +67,8 @@ import com.metrolist.android.constants.MediaSessionConstants
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.liveupdate.LiveUpdatesManager
+import com.metrolist.android.liveupdate.PlaybackLiveUpdateInput
 import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PlaybackPersistenceWriter
 import com.metrolist.android.models.decodePersistPlayerState
@@ -853,6 +855,7 @@ class MusicService :
         startPlaybackPersistence()
         startWidgetUpdates()
         startWidgetProgressUpdates()
+        startLiveUpdatesObserver()
         observeSettingsChanges()
 
         running.value = true
@@ -3022,6 +3025,20 @@ class MusicService :
                 return START_NOT_STICKY
             }
         }
+        if (intent?.action == LiveUpdatesManager.ACTION_DISMISS_LIVE_UPDATE) {
+            LiveUpdatesManager.markDismissed(intent.getStringExtra(LiveUpdatesManager.EXTRA_DISMISSED_SESSION_KEY))
+            LiveUpdatesManager.cancelPlaybackLiveUpdate(this)
+            if (!::player.isInitialized) stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (intent?.action == LiveUpdatesManager.ACTION_CANCEL_SLEEP_TIMER) {
+            if (::sleepTimerController.isInitialized) {
+                sleepTimerController.cancel()
+            }
+            syncPlaybackLiveUpdates()
+            if (!::player.isInitialized) stopSelf(startId)
+            return START_NOT_STICKY
+        }
         initializePlaybackIfNeeded(notificationChannelReady = foregroundStart)
         if (!::player.isInitialized) {
             if (foregroundStart) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -3861,6 +3878,7 @@ class MusicService :
         if (Settings.shared.enableDiscordIntegration) {
             DiscordRpcManager.clear()
         }
+        LiveUpdatesManager.cancelPlaybackLiveUpdate(this)
         syncPlayback.release()
         AndroidDeviceConnect.manager.remote.detach(syncPlayback.port)
         castManager.closeImmediately()
@@ -4527,6 +4545,109 @@ class MusicService :
             isPlaying = isPlaying,
             status = PresenceStatus.Online,
             isLoading = isLoading,
+        )
+    }
+
+    private fun startLiveUpdatesObserver() {
+        serviceScope.launch {
+            DiscordLyricsTracker.revision.collect {
+                if (Settings.shared.liveUpdatesEnabled && Settings.shared.liveUpdatesPlaybackCapsule) {
+                    syncPlaybackLiveUpdates()
+                }
+            }
+        }
+        serviceScope.launch {
+            sleepTimerController.state.collect {
+                if (Settings.shared.liveUpdatesEnabled && Settings.shared.liveUpdatesSleepTimer) {
+                    syncPlaybackLiveUpdates()
+                }
+            }
+        }
+        serviceScope.launch {
+            combine(
+                snapshotFlow {
+                    listOf(
+                        Settings.shared.liveUpdatesEnabled,
+                        Settings.shared.liveUpdatesPlaybackCapsule,
+                        Settings.shared.liveUpdatesChipMode,
+                        Settings.shared.liveUpdatesLyricSource,
+                        Settings.shared.liveUpdatesSleepTimer,
+                    )
+                },
+                player.currentSong,
+                player.isPlaying,
+                castManager.state.map { it.isConnected to it.isPlaying }.distinctUntilChanged(),
+                sleepTimerController.state.map { it.isActive }.distinctUntilChanged(),
+            ) { _, song, localPlaying, (castConnected, castPlaying), timerActive ->
+                val effectivePlaying = if (castConnected) castPlaying else localPlaying
+                Triple(song != null, effectivePlaying, timerActive)
+            }.distinctUntilChanged()
+                .collectLatest { (hasSong, playing, timerActive) ->
+                    syncPlaybackLiveUpdates()
+                    if (!Settings.shared.liveUpdatesEnabled || !hasSong) return@collectLatest
+                    val shouldTickPlayback = Settings.shared.liveUpdatesPlaybackCapsule && playing
+                    val shouldTickTimer = Settings.shared.liveUpdatesSleepTimer && timerActive
+                    if (!shouldTickPlayback && !shouldTickTimer) return@collectLatest
+                    while (isActive) {
+                        delay(1_200.milliseconds)
+                        syncPlaybackLiveUpdates()
+                    }
+                }
+        }
+    }
+
+    private fun syncPlaybackLiveUpdates() {
+        val settings = Settings.shared
+        if (!settings.liveUpdatesEnabled || !::player.isInitialized || !::sleepTimerController.isInitialized) {
+            LiveUpdatesManager.cancelPlaybackLiveUpdate(this)
+            return
+        }
+        val song =
+            player.currentSong.value?.let(SongMetadataState::apply) ?: run {
+                LiveUpdatesManager.cancelPlaybackLiveUpdate(this)
+                return
+            }
+        val cast = castManager.state.value.takeIf { it.isConnected }
+        val isLoading =
+            isPlaybackLoading.value ||
+                (cast?.isBuffering ?: (player.wantsPlaybackState.value && player.playbackStateFlow.value == Player.STATE_BUFFERING))
+        val isPlaying = !isLoading && (cast?.isPlaying ?: player.isPlaying.value)
+        val positionMs = cast?.positionMs ?: (media3Player?.currentPosition ?: player.getRealtimePositionMs())
+        val durationMs = cast?.durationMs ?: player.duration.value
+        val artistName = song.artists.displayNames().ifEmpty { getString(R.string.unknown_artist) }
+
+        if (settings.liveUpdatesPlaybackCapsule && isPlaying) {
+            DiscordLyricsTracker.ensureLoaded(song, { lyricsRepository }, force = true)
+        }
+        val activeLyric =
+            if (settings.liveUpdatesPlaybackCapsule && isPlaying) {
+                DiscordLyricsTracker.resolveActiveLyric(
+                    songId = song.id,
+                    positionMs = positionMs,
+                    isPlaying = true,
+                    source = settings.liveUpdatesLyricSource,
+                    globalOffsetMs = settings.globalLyricsOffsetMs,
+                    showLiveLyrics = true,
+                )
+            } else {
+                null
+            }
+
+        LiveUpdatesManager.syncPlaybackLiveUpdate(
+            context = this,
+            input =
+                PlaybackLiveUpdateInput(
+                    songId = song.id,
+                    songTitle = song.title,
+                    artistName = artistName,
+                    isPlaying = isPlaying,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    playbackSpeed = if (cast != null) 1f else player.playbackSpeed(),
+                    activeLyricLine = activeLyric?.currentLine,
+                    nextLyricLine = activeLyric?.nextLine,
+                    sleepTimer = sleepTimerController.state.value,
+                ),
         )
     }
 }

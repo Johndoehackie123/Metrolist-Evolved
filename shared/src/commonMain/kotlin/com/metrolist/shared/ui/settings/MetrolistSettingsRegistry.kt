@@ -113,6 +113,18 @@ fun rememberMetrolistSettingsRegistry(
                         )
                     }
 
+                    SettingsPageId.LIVE_UPDATES -> {
+                        listOf(
+                            Res.string.live_updates_enable,
+                            Res.string.live_updates_playback_capsule,
+                            Res.string.live_updates_chip_mode,
+                            Res.string.live_updates_lyric_source,
+                            Res.string.live_updates_sleep_timer,
+                            Res.string.live_updates_progress_tasks,
+                            Res.string.live_updates_open_system_settings,
+                        )
+                    }
+
                     SettingsPageId.UPDATES -> {
                         listOf(
                             Res.string.updates_auto_check,
@@ -207,6 +219,18 @@ fun rememberMetrolistSettingsRegistry(
         SettingsTone.ORANGE,
     )
     customPage(
+        SettingsPageId.LIVE_UPDATES,
+        stringResource(Res.string.live_updates_title),
+        stringResource(Res.string.settings_live_updates_overview),
+        styledIcon(
+            iconStyle,
+            MetrolistIcons.Outlined.MusicNote,
+            MetrolistIcons.Filled.MusicNote,
+            MetrolistIcons.Rounded.MusicNote,
+        ),
+        SettingsTone.BLUE,
+    )
+    customPage(
         SettingsPageId.STORAGE,
         stringResource(Res.string.storage),
         host.storageSummary,
@@ -275,8 +299,12 @@ fun rememberMetrolistSettingsRegistry(
     )
     builder.rootGroup(
         stringResource(Res.string.settings_playback),
-        SettingsPageId.PLAYER,
-        SettingsPageId.LYRICS,
+        *listOf(
+            SettingsPageId.PLAYER,
+            SettingsPageId.LYRICS,
+            SettingsPageId.LIVE_UPDATES,
+        ).filter { it == SettingsPageId.PLAYER || it == SettingsPageId.LYRICS || it in host.availablePages }
+            .toTypedArray(),
     )
     builder.rootGroup(stringResource(Res.string.settings_privacy_security), SettingsPageId.PRIVACY)
     builder.rootGroup(

@@ -160,6 +160,12 @@ import com.metrolist.shared.constants.LikedSongsRecencyJsonKey
 import com.metrolist.shared.constants.ListenBrainzApiUrlKey
 import com.metrolist.shared.constants.ListenTogetherEnabledKey
 import com.metrolist.shared.constants.ListenTogetherServerMetadataKey
+import com.metrolist.shared.constants.LiveUpdatesChipModeKey
+import com.metrolist.shared.constants.LiveUpdatesEnabledKey
+import com.metrolist.shared.constants.LiveUpdatesLyricSourceKey
+import com.metrolist.shared.constants.LiveUpdatesPlaybackCapsuleKey
+import com.metrolist.shared.constants.LiveUpdatesProgressTasksKey
+import com.metrolist.shared.constants.LiveUpdatesSleepTimerKey
 import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.LyricsActiveByRealTimingKey
 import com.metrolist.shared.constants.LyricsAlwaysShowBackgroundLinesKey
@@ -617,6 +623,12 @@ class Settings(
     var carLightsDoorsRole by preference(CarLightsDoorsRoleKey, CarLightRole.SECONDARY)
     var carLightsRearRole by preference(CarLightsRearRoleKey, CarLightRole.TERTIARY)
     var carLightsVivid by preference(CarLightsVividKey, true)
+    var liveUpdatesEnabled by preference(LiveUpdatesEnabledKey, true)
+    var liveUpdatesPlaybackCapsule by preference(LiveUpdatesPlaybackCapsuleKey, true)
+    var liveUpdatesChipMode by preference(LiveUpdatesChipModeKey, LiveUpdateChipMode.LYRICS_FIRST)
+    var liveUpdatesLyricSource by preference(LiveUpdatesLyricSourceKey, DiscordLyricSource.ORIGINAL)
+    var liveUpdatesSleepTimer by preference(LiveUpdatesSleepTimerKey, true)
+    var liveUpdatesProgressTasks by preference(LiveUpdatesProgressTasksKey, true)
     var crossfadeEnabled by preference(false)
     var crossfadeDuration by preference(10f)
     var crossfadeGapless by preference(true)

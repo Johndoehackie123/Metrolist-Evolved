@@ -1,0 +1,6 @@
+Metrolist Evolved 14.7.0 adds Android Live Updates support for status bar chips and promoted ongoing cards.
+
+• Live Updates Now Playing & Synced Lyrics status bar capsule (original, translated, or romanized + track progress)
+• Sleep Timer live countdown chip with quick cancel action
+• Promoted ProgressStyle Live Updates for song downloads, playlist imports, and app updates
+• Settings > Live Updates controls and system promotion status check
