@@ -295,10 +295,12 @@ object LiveUpdatesManager {
             return configureSleepTimerOnlyNotification(context, builder, input.sleepTimer, input.songTitle, nowWallClockMs)
         }
 
-        if (showSleepTimer && input.sleepTimer.remainingMs != null && input.sleepTimer.totalDurationMs != null) {
+        val timerRemainingMs = input.sleepTimer.remainingMs
+        val timerTotalMs = input.sleepTimer.totalDurationMs
+        if (showSleepTimer && timerRemainingMs != null && timerTotalMs != null) {
             // Active playback + active countdown sleep timer: combine live track/lyrics with timer progress & cancel action
-            val remainingMs = input.sleepTimer.remainingMs.coerceAtLeast(0L)
-            val totalMs = input.sleepTimer.totalDurationMs.coerceAtLeast(1L)
+            val remainingMs = timerRemainingMs.coerceAtLeast(0L)
+            val totalMs = timerTotalMs.coerceAtLeast(1L)
             val elapsedTimerMs = (totalMs - remainingMs).coerceIn(0L, totalMs)
             val formattedRemaining = formatCompactDuration(remainingMs)
             val lyricLine = input.activeLyricLine?.takeIf { it.isNotBlank() }
