@@ -74,7 +74,14 @@ object DiscordLyricsTracker {
     fun ensureLoaded(
         song: SongItem?,
         repositoryProvider: () -> LyricsRepository?,
-        force: Boolean = false,
+    ) {
+        ensureLoaded(song = song, force = false, repositoryProvider = repositoryProvider)
+    }
+
+    fun ensureLoaded(
+        song: SongItem?,
+        force: Boolean,
+        repositoryProvider: () -> LyricsRepository?,
     ) {
         if (song == null || (!force && !Settings.shared.discordShowLiveLyrics)) return
         val current = _cachedLyrics.value

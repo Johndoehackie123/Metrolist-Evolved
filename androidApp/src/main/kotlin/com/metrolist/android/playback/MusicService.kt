@@ -4617,7 +4617,7 @@ class MusicService :
         val artistName = song.artists.displayNames().ifEmpty { getString(R.string.unknown_artist) }
 
         if (settings.liveUpdatesPlaybackCapsule && isPlaying) {
-            DiscordLyricsTracker.ensureLoaded(song, { lyricsRepository }, force = true)
+            DiscordLyricsTracker.ensureLoaded(song, force = true) { lyricsRepository }
         }
         val activeLyric =
             if (settings.liveUpdatesPlaybackCapsule && isPlaying) {
