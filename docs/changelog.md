@@ -1,3 +1,13 @@
+---v14.7.0
+# Metrolist Evolved 14.7.0
+Metrolist Evolved 14.7.0 adds comprehensive **Android Live Updates** support (`ProgressStyle` & `BigTextStyle` promoted ongoing notifications on Android 16+), bringing real-time synced lyrics, track progress capsules, sleep timer countdowns, and promoted background transfer progress directly to the Android status bar, lock screen, and Always-On Display.
+
+## Highlights
+- **Android 16+ Promoted Status-Bar Live Updates**: Added a dedicated promoted ongoing notification engine (`LiveUpdatesManager`) alongside Media3's Quick Settings media player, rendering glanceable status-bar capsules (`<7`-character `shortCriticalText` and native countdown chronometers) on Android 16+
+- **Live Synced Lyrics & Playback Progress Capsules**: Display time-synced lyrics (Original, Translated, or Romanized via `DiscordLyricsTracker`), segmented `ProgressStyle` track progress, compact chip modes (*Remaining*, *Elapsed*, *Percent*, or *Lyric snippet*), and quick *Play/Pause*, *Skip Next*, and *Dismiss* actions
+- **Sleep Timer Countdown & Background Transfer Live Updates**: Live countdown chronometer capsules for active Sleep Timers (including end-of-song awareness and one-tap *Cancel timer*), plus promoted `ProgressStyle` notifications for song downloads, playlist imports, and in-app APK updates
+- **Live Updates Settings & Interactive Status-Bar Preview**: New **Settings → System & behavior → Live Updates** screen with an interactive status-bar chip + expanded card preview, live Android 16+ `canPostPromotedNotifications` diagnostics, one-tap system settings deep-link, and smart `setDeleteIntent` session dismissal memory
+
 ---v14.6.0
 # Metrolist Evolved 14.6.0
 Metrolist Evolved 14.6.0 brings the latest upstream Metrolist engine updates, Android Auto overhaul, playback performance improvements, and dozens of stability & bug fixes into Metrolist Evolved — while preserving all Evolved Signature Themes, Glassmorphic UI, visual effects, and Discord Live Synced Lyrics.
