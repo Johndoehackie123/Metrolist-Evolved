@@ -68,13 +68,30 @@ object LiveUpdatesManager {
     @Volatile
     private var dismissedSessionKey: String? = null
 
+    private fun Context.stringOrDefault(
+        resId: Int,
+        fallback: String,
+    ): String =
+        runCatching { getString(resId) }.getOrDefault(fallback)
+
+    private fun Context.stringOrDefault(
+        resId: Int,
+        arg: Any,
+        fallback: String,
+    ): String =
+        runCatching { getString(resId, arg) }.getOrDefault(fallback)
+
     fun ensurePlaybackChannel(context: Context) {
         NotificationManagerCompat.from(context).createNotificationChannel(
             NotificationChannelCompat
                 .Builder(PLAYBACK_LIVE_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
-                .setName(context.getString(R.string.live_updates_channel_playback))
-                .setDescription(context.getString(R.string.live_updates_channel_playback_desc))
-                .build(),
+                .setName(context.stringOrDefault(R.string.live_updates_channel_playback, "Playback & Sleep Timer Live Updates"))
+                .setDescription(
+                    context.stringOrDefault(
+                        R.string.live_updates_channel_playback_desc,
+                        "Promoted status bar capsules for synced lyrics, track progress, and sleep timer countdowns",
+                    ),
+                ).build(),
         )
     }
 
@@ -307,8 +324,13 @@ object LiveUpdatesManager {
 
             builder
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-                .setContentTitle(context.getString(R.string.live_updates_sleep_timer_title, formattedRemaining))
-                .setContentText(
+                .setContentTitle(
+                    context.stringOrDefault(
+                        R.string.live_updates_sleep_timer_title,
+                        formattedRemaining,
+                        "Sleep timer · $formattedRemaining",
+                    ),
+                ).setContentText(
                     lyricLine ?: "${input.songTitle} · ${input.artistName}",
                 ).setSubText(input.songTitle)
                 .setWhen(nowWallClockMs + remainingMs)
@@ -344,8 +366,23 @@ object LiveUpdatesManager {
                 }
                 if (showSleepTimer) {
                     when {
-                        input.sleepTimer.stopAfterCurrentSong -> add(context.getString(R.string.live_updates_sleep_timer_end_song))
-                        input.sleepTimer.stopAtEndOfPlaylist -> add(context.getString(R.string.live_updates_sleep_timer_end_playlist))
+                        input.sleepTimer.stopAfterCurrentSong -> {
+                            add(
+                                context.stringOrDefault(
+                                    R.string.live_updates_sleep_timer_end_song,
+                                    "Stopping after current song",
+                                ),
+                            )
+                        }
+
+                        input.sleepTimer.stopAtEndOfPlaylist -> {
+                            add(
+                                context.stringOrDefault(
+                                    R.string.live_updates_sleep_timer_end_playlist,
+                                    "Stopping at end of playlist",
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -411,9 +448,19 @@ object LiveUpdatesManager {
             val scaledElapsed = (((totalMs - safeRemaining).coerceIn(0L, totalMs) * scaledTotal) / totalMs).toInt()
             builder
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-                .setContentTitle(context.getString(R.string.live_updates_sleep_timer_title, formattedRemaining))
-                .setContentText(context.getString(R.string.live_updates_sleep_timer_subtitle_song, songTitle))
-                .setWhen(nowWallClockMs + safeRemaining)
+                .setContentTitle(
+                    context.stringOrDefault(
+                        R.string.live_updates_sleep_timer_title,
+                        formattedRemaining,
+                        "Sleep timer · $formattedRemaining",
+                    ),
+                ).setContentText(
+                    context.stringOrDefault(
+                        R.string.live_updates_sleep_timer_subtitle_song,
+                        songTitle,
+                        "Pausing $songTitle when timer ends",
+                    ),
+                ).setWhen(nowWallClockMs + safeRemaining)
                 .setShowWhen(true)
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
@@ -429,16 +476,17 @@ object LiveUpdatesManager {
         } else {
             val modeDescription =
                 if (sleepTimer.stopAtEndOfPlaylist) {
-                    context.getString(R.string.live_updates_sleep_timer_end_playlist)
+                    context.stringOrDefault(R.string.live_updates_sleep_timer_end_playlist, "Stopping at end of playlist")
                 } else {
-                    context.getString(R.string.live_updates_sleep_timer_end_song)
+                    context.stringOrDefault(R.string.live_updates_sleep_timer_end_song, "Stopping after current song")
                 }
+            val sleepTimerLabel = context.stringOrDefault(R.string.sleep_timer, "Sleep timer")
             builder
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setContentTitle(context.getString(R.string.sleep_timer))
+                .setContentTitle(sleepTimerLabel)
                 .setContentText(modeDescription)
                 .setShowWhen(false)
-                .setShortCriticalText(compactStatusChip(context.getString(R.string.sleep_timer)))
+                .setShortCriticalText(compactStatusChip(sleepTimerLabel))
         }
         addCancelSleepTimerAction(context, builder)
         return builder.build()
@@ -458,7 +506,11 @@ object LiveUpdatesManager {
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-        builder.addAction(R.drawable.ic_notification_pause, context.getString(R.string.pause), pauseIntent)
+        builder.addAction(
+            R.drawable.ic_notification_pause,
+            context.stringOrDefault(R.string.pause, "Pause"),
+            pauseIntent,
+        )
     }
 
     private fun addNextAction(
@@ -475,7 +527,11 @@ object LiveUpdatesManager {
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-        builder.addAction(R.drawable.ic_notification_skip_next, context.getString(R.string.next), nextIntent)
+        builder.addAction(
+            R.drawable.ic_notification_skip_next,
+            context.stringOrDefault(R.string.next, "Next"),
+            nextIntent,
+        )
     }
 
     private fun addCancelSleepTimerAction(
@@ -493,7 +549,7 @@ object LiveUpdatesManager {
             )
         builder.addAction(
             R.drawable.ic_notification_close,
-            context.getString(R.string.sleep_timer_cancel),
+            context.stringOrDefault(R.string.sleep_timer_cancel, "Cancel timer"),
             cancelTimerIntent,
         )
     }
