@@ -20,6 +20,7 @@ import androidx.core.content.FileProvider
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.android.liveupdate.LiveUpdatesManager
 import com.metrolist.android.ui.screens.CrashActivity
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.updates_notification_text
@@ -426,6 +427,8 @@ object AppUpdateManager {
                     }
                     check(updateDir.usableSpace > asset.size + MIN_FREE_SPACE_BYTES) { "Insufficient space for update" }
                     val total = asset.size.takeIf { it > 0 } ?: body.contentLength()
+                    var lastProgressNotificationMs = 0L
+                    var lastProgressValue = -1
                     body.byteStream().use { input ->
                         partial.outputStream().buffered().use { target ->
                             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -441,6 +444,14 @@ object AppUpdateManager {
                                 downloaded += count
                                 val progress = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
                                 mutableState.value = AppUpdateState.Downloading(release, progress)
+                                if (!crashRecovery) {
+                                    val nowMs = System.currentTimeMillis()
+                                    if (progress != lastProgressValue && (progress == 100 || nowMs - lastProgressNotificationMs >= 400L)) {
+                                        lastProgressValue = progress
+                                        lastProgressNotificationMs = nowMs
+                                        notifyDownloadProgress(context, release.version, progress)
+                                    }
+                                }
                             }
                         }
                     }
@@ -467,6 +478,7 @@ object AppUpdateManager {
                         AppUpdateState.Error(UpdateFailure.DOWNLOAD, release)
                     }
             }
+            cancelDownloadProgressNotification(context)
             activeDownload = null
         }
         packageMismatch
@@ -866,6 +878,57 @@ object AppUpdateManager {
 
     private fun cancelInstallResultNotification(context: Context) {
         context.getSystemService(NotificationManager::class.java).cancel(INSTALL_RESULT_NOTIFICATION_ID)
+    }
+
+    private fun notifyDownloadProgress(
+        context: Context,
+        version: String,
+        progress: Int,
+    ) {
+        if (!Settings.shared.liveUpdatesEnabled || !Settings.shared.liveUpdatesProgressTasks) {
+            cancelDownloadProgressNotification(context)
+            return
+        }
+        if (!canPostNotifications(context)) return
+        val intent =
+            Intent(context, MainActivity::class.java).apply {
+                action = MainActivity.ACTION_UPDATES
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+        val pendingIntent =
+            PendingIntent.getActivity(
+                context,
+                LiveUpdatesManager.UPDATE_DOWNLOAD_NOTIFICATION_ID,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        val pctLabel = "$progress%"
+        val builder =
+            NotificationCompat
+                .Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.live_updates_update_downloading, version))
+                .setContentText(context.getString(R.string.live_updates_update_downloading_progress, pctLabel))
+                .setContentIntent(pendingIntent)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+        LiveUpdatesManager.applyTaskProgressLiveUpdate(
+            builder = builder,
+            current = progress,
+            max = 100,
+            indeterminate = false,
+            shortStatus = pctLabel,
+        )
+        context
+            .getSystemService(NotificationManager::class.java)
+            .notify(LiveUpdatesManager.UPDATE_DOWNLOAD_NOTIFICATION_ID, builder.build())
+    }
+
+    private fun cancelDownloadProgressNotification(context: Context) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(LiveUpdatesManager.UPDATE_DOWNLOAD_NOTIFICATION_ID)
     }
 
     private fun notifyInstallFailure(

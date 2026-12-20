@@ -318,4 +318,11 @@ enum class DiscordMemberListDisplay {
     APP_NAME,
 }
 
+enum class LiveUpdateChipMode {
+    LYRICS_FIRST,
+    REMAINING_TIME,
+    ELAPSED_TIME,
+    SONG_TITLE,
+}
+
 enum class SongShareLink { YOUTUBE_MUSIC, SONG_LINK }

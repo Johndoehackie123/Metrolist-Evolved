@@ -6228,4 +6228,47 @@
     <string name="remote_api_revoke">Revoke</string>
     <!-- Translators: %1$s is the name of a client. -->
     <string name="remote_api_revoke_message">%1$s is disconnected and can no longer connect. This cannot be undone.</string>
+    <!-- Android Live Updates (Android 16+ status bar chips & promoted ongoing cards) -->
+    <string name="live_updates_title">Live Updates</string>
+    <string name="settings_live_updates_overview">Status bar lyrics, sleep timer countdown, and promoted progress capsules</string>
+    <string name="live_updates_enable">Enable Live Updates</string>
+    <string name="live_updates_enable_desc">Promote ongoing playback lyrics, sleep timer countdowns, and background transfers to Android Live Updates</string>
+    <string name="live_updates_system_section">System eligibility</string>
+    <string name="live_updates_system_ready">Live Updates active</string>
+    <string name="live_updates_system_ready_desc">Android allows Metrolist Evolved to post promoted status bar chips and Live Update cards</string>
+    <string name="live_updates_system_disabled">Live Updates blocked in system settings</string>
+    <string name="live_updates_system_disabled_desc">Tap to allow promoted Live Updates for Metrolist Evolved in Android settings</string>
+    <string name="live_updates_system_unsupported">Enhanced ongoing notifications mode</string>
+    <string name="live_updates_system_unsupported_desc">Status bar chips require Android 16 or newer; ongoing progress cards remain supported on this device</string>
+    <string name="live_updates_notifications_permission">Allow notifications</string>
+    <string name="live_updates_notifications_permission_desc">Notification permission is required before Live Updates can appear</string>
+    <string name="live_updates_open_system_settings">System Live Updates settings</string>
+    <string name="live_updates_open_system_settings_desc">Manage promoted ongoing notifications in Android settings</string>
+    <string name="live_updates_playback_section">Now Playing &amp; Lyrics</string>
+    <string name="live_updates_playback_capsule">Now playing &amp; live lyrics capsule</string>
+    <string name="live_updates_playback_capsule_desc">Show synced lyrics and real-time track progress in the status bar chip and Live Update card while playing</string>
+    <string name="live_updates_chip_mode">Status bar chip content</string>
+    <string name="live_updates_chip_mode_desc">Choose what appears inside the compact status bar pill during playback</string>
+    <string name="live_updates_chip_lyrics_first">Synced lyric (fallback to remaining time)</string>
+    <string name="live_updates_chip_remaining_time">Remaining track time</string>
+    <string name="live_updates_chip_elapsed_time">Elapsed track time</string>
+    <string name="live_updates_chip_song_title">Compact song title</string>
+    <string name="live_updates_lyric_source">Live lyric variant</string>
+    <string name="live_updates_lyric_source_desc">Choose whether synced lyrics use the original, translated, or romanized line</string>
+    <string name="live_updates_lyric_original">Original</string>
+    <string name="live_updates_lyric_translated">Translated</string>
+    <string name="live_updates_lyric_romanized">Romanized</string>
+    <string name="live_updates_activities_section">Timers &amp; Transfers</string>
+    <string name="live_updates_sleep_timer">Sleep timer countdown</string>
+    <string name="live_updates_sleep_timer_desc">Show a live countdown chip and quick cancel action whenever the sleep timer is running</string>
+    <string name="live_updates_progress_tasks">Downloads, imports &amp; updates</string>
+    <string name="live_updates_progress_tasks_desc">Promote song downloads, playlist imports, and app update downloads to Live Update progress bars</string>
+    <string name="live_updates_channel_playback">Playback &amp; Sleep Timer Live Updates</string>
+    <string name="live_updates_channel_playback_desc">Promoted status bar capsules for synced lyrics, track progress, and sleep timer countdowns</string>
+    <string name="live_updates_sleep_timer_title">Sleep timer · %1$s</string>
+    <string name="live_updates_sleep_timer_subtitle_song">Pausing %1$s when timer ends</string>
+    <string name="live_updates_sleep_timer_end_song">Stopping after current song</string>
+    <string name="live_updates_sleep_timer_end_playlist">Stopping at end of playlist</string>
+    <string name="live_updates_update_downloading">Downloading update %1$s</string>
+    <string name="live_updates_update_downloading_progress">%1$s downloaded</string>
 </resources>

@@ -75,7 +75,15 @@ object DiscordLyricsTracker {
         song: SongItem?,
         repositoryProvider: () -> LyricsRepository?,
     ) {
-        if (song == null || !Settings.shared.discordShowLiveLyrics) return
+        ensureLoaded(song = song, force = false, repositoryProvider = repositoryProvider)
+    }
+
+    fun ensureLoaded(
+        song: SongItem?,
+        force: Boolean,
+        repositoryProvider: () -> LyricsRepository?,
+    ) {
+        if (song == null || (!force && !Settings.shared.discordShowLiveLyrics)) return
         val current = _cachedLyrics.value
         if (current?.songId == song.id || (fetchingSongId == song.id && fetchJob?.isActive == true)) return
 

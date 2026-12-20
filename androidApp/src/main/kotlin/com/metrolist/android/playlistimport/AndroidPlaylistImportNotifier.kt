@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.android.liveupdate.LiveUpdatesManager
 import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 
@@ -97,7 +98,22 @@ object AndroidPlaylistImportNotifier {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 .addAction(0, context.getString(R.string.import_cancel), cancelPendingIntent)
-        if (total != null && total > 0) builder.setProgress(total, current, false) else builder.setProgress(0, 0, true)
+        val hasDeterminateTotal = total != null && total > 0
+        val shortStatus =
+            if (hasDeterminateTotal) {
+                val safeTotal = total!!
+                val pct = ((current.coerceIn(0, safeTotal).toLong() * 100L) / safeTotal.toLong()).coerceIn(0L, 100L)
+                "$pct%"
+            } else {
+                null
+            }
+        LiveUpdatesManager.applyTaskProgressLiveUpdate(
+            builder = builder,
+            current = if (hasDeterminateTotal) current else 0,
+            max = if (hasDeterminateTotal) total!! else 0,
+            indeterminate = !hasDeterminateTotal,
+            shortStatus = shortStatus,
+        )
         return builder.build()
     }
 
