@@ -71,15 +71,13 @@ object LiveUpdatesManager {
     private fun Context.stringOrDefault(
         resId: Int,
         fallback: String,
-    ): String =
-        runCatching { getString(resId) }.getOrDefault(fallback)
+    ): String = runCatching { getString(resId) }.getOrDefault(fallback)
 
     private fun Context.stringOrDefault(
         resId: Int,
         arg: Any,
         fallback: String,
-    ): String =
-        runCatching { getString(resId, arg) }.getOrDefault(fallback)
+    ): String = runCatching { getString(resId, arg) }.getOrDefault(fallback)
 
     fun ensurePlaybackChannel(context: Context) {
         NotificationManagerCompat.from(context).createNotificationChannel(
