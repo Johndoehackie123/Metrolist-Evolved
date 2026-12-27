@@ -137,7 +137,7 @@ class LegacySettingsMigrationTest {
             PortableSettings(
                 entries =
                     listOf(
-                        PortableSetting("uiEnhancements", SettingType.BOOLEAN, "true"),
+                        PortableSetting("obsoleteFutureSetting", SettingType.BOOLEAN, "true"),
                         PortableSetting("dynamicTheme", SettingType.STRING, "retyped"),
                         PortableSetting("keepScreenOn", SettingType.BOOLEAN, "true"),
                         PortableSetting("hideExplicit", SettingType.BOOLEAN, "true"),
@@ -148,7 +148,7 @@ class LegacySettingsMigrationTest {
         settings.importBackupSettings(backup)
         assertTrue(settings.hideExplicit)
         assertEquals(KeepScreenOnMode.PLAYER_AND_LYRICS, settings.keepScreenOnMode)
-        assertFalse(backing.hasKey("uiEnhancements"))
+        assertFalse(backing.hasKey("obsoleteFutureSetting"))
         assertFalse(backing.hasKey("dynamicTheme"))
         assertFailsWith<IllegalArgumentException> {
             settings
@@ -881,8 +881,22 @@ class LegacySettingsMigrationTest {
     @Test
     fun appearanceCustomizationsRoundTripAndResetCleanly() {
         val settings = Settings(StrictTypedSettings(MapSettings()))
+        settings.uiEnhancements = false
+        settings.signatureTheme = SignatureTheme.KANAGAWA_WAVE
         settings.themeContrastLevel = ThemeContrastLevel.HIGH
-        settings.cornerStyle = CornerStyle.SHARP
+        settings.cornerStyle = CornerStyle.CUSTOM
+        settings.customCornerRadiusDp = 14f
+        settings.typographyScale = TypographyScale.LARGE
+        settings.boldHeadings = true
+        settings.floatingBarStyle = FloatingBarStyle.SOLID
+        settings.showHomeHeroHeader = false
+        settings.homeHeroStyle = HomeHeroStyle.STATS_RIBBON
+        settings.expressiveMiniPlayerTone = ExpressiveMiniPlayerTone.GLASS
+        settings.playerAmbientGlow = false
+        settings.playerAmbientGlowIntensity = 72f
+        settings.playerVinylArtwork = true
+        settings.playerVisualizerBadge = false
+        settings.playerGlassControlDock = false
         settings.surfaceCardStyle = SurfaceCardStyle.OUTLINED
         settings.iconStyle = IconStyle.ROUNDED
         settings.navLabelVisibility = NavLabelVisibility.SELECTED_ONLY
@@ -895,8 +909,22 @@ class LegacySettingsMigrationTest {
         val restored = Settings(StrictTypedSettings(MapSettings()))
         restored.importBackupSettings(exported)
 
+        assertFalse(restored.uiEnhancements)
+        assertEquals(SignatureTheme.KANAGAWA_WAVE, restored.signatureTheme)
         assertEquals(ThemeContrastLevel.HIGH, restored.themeContrastLevel)
-        assertEquals(CornerStyle.SHARP, restored.cornerStyle)
+        assertEquals(CornerStyle.CUSTOM, restored.cornerStyle)
+        assertEquals(14f, restored.customCornerRadiusDp)
+        assertEquals(TypographyScale.LARGE, restored.typographyScale)
+        assertTrue(restored.boldHeadings)
+        assertEquals(FloatingBarStyle.SOLID, restored.floatingBarStyle)
+        assertFalse(restored.showHomeHeroHeader)
+        assertEquals(HomeHeroStyle.STATS_RIBBON, restored.homeHeroStyle)
+        assertEquals(ExpressiveMiniPlayerTone.GLASS, restored.expressiveMiniPlayerTone)
+        assertFalse(restored.playerAmbientGlow)
+        assertEquals(72f, restored.playerAmbientGlowIntensity)
+        assertTrue(restored.playerVinylArtwork)
+        assertFalse(restored.playerVisualizerBadge)
+        assertFalse(restored.playerGlassControlDock)
         assertEquals(SurfaceCardStyle.OUTLINED, restored.surfaceCardStyle)
         assertEquals(IconStyle.ROUNDED, restored.iconStyle)
         assertEquals(NavLabelVisibility.SELECTED_ONLY, restored.navLabelVisibility)
@@ -906,8 +934,22 @@ class LegacySettingsMigrationTest {
         assertFalse(restored.spinningNowPlayingArtwork)
 
         restored.resetAppearanceSettings()
+        assertTrue(restored.uiEnhancements)
+        assertEquals(SignatureTheme.DYNAMIC, restored.signatureTheme)
         assertEquals(ThemeContrastLevel.SYSTEM, restored.themeContrastLevel)
         assertEquals(CornerStyle.EXPRESSIVE, restored.cornerStyle)
+        assertEquals(20f, restored.customCornerRadiusDp)
+        assertEquals(TypographyScale.STANDARD, restored.typographyScale)
+        assertFalse(restored.boldHeadings)
+        assertEquals(FloatingBarStyle.TONAL, restored.floatingBarStyle)
+        assertTrue(restored.showHomeHeroHeader)
+        assertEquals(HomeHeroStyle.EXPRESSIVE_BANNER, restored.homeHeroStyle)
+        assertEquals(ExpressiveMiniPlayerTone.PRIMARY_CONTAINER, restored.expressiveMiniPlayerTone)
+        assertTrue(restored.playerAmbientGlow)
+        assertEquals(46f, restored.playerAmbientGlowIntensity)
+        assertFalse(restored.playerVinylArtwork)
+        assertTrue(restored.playerVisualizerBadge)
+        assertTrue(restored.playerGlassControlDock)
         assertEquals(SurfaceCardStyle.EXPRESSIVE, restored.surfaceCardStyle)
         assertEquals(IconStyle.EXPRESSIVE, restored.iconStyle)
         assertEquals(NavLabelVisibility.ALWAYS, restored.navLabelVisibility)
