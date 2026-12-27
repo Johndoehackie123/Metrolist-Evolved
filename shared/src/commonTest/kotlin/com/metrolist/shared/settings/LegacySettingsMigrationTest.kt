@@ -886,12 +886,12 @@ class LegacySettingsMigrationTest {
         settings.themeContrastLevel = ThemeContrastLevel.HIGH
         settings.cornerStyle = CornerStyle.CUSTOM
         settings.customCornerRadiusDp = 14f
-        settings.typographyScale = TypographyScale.LARGE
+        settings.typographyScale = TypographyScale.EDITORIAL
         settings.boldHeadings = true
-        settings.floatingBarStyle = FloatingBarStyle.SOLID
+        settings.floatingBarStyle = FloatingBarStyle.FROSTED_GLASS
         settings.showHomeHeroHeader = false
-        settings.homeHeroStyle = HomeHeroStyle.STATS_RIBBON
-        settings.expressiveMiniPlayerTone = ExpressiveMiniPlayerTone.GLASS
+        settings.homeHeroStyle = HomeHeroStyle.COMPACT_STRIP
+        settings.expressiveMiniPlayerTone = ExpressiveMiniPlayerTone.SURFACE_GLASS
         settings.playerAmbientGlow = false
         settings.playerAmbientGlowIntensity = 72f
         settings.playerVinylArtwork = true
@@ -914,12 +914,12 @@ class LegacySettingsMigrationTest {
         assertEquals(ThemeContrastLevel.HIGH, restored.themeContrastLevel)
         assertEquals(CornerStyle.CUSTOM, restored.cornerStyle)
         assertEquals(14f, restored.customCornerRadiusDp)
-        assertEquals(TypographyScale.LARGE, restored.typographyScale)
+        assertEquals(TypographyScale.EDITORIAL, restored.typographyScale)
         assertTrue(restored.boldHeadings)
-        assertEquals(FloatingBarStyle.SOLID, restored.floatingBarStyle)
+        assertEquals(FloatingBarStyle.FROSTED_GLASS, restored.floatingBarStyle)
         assertFalse(restored.showHomeHeroHeader)
-        assertEquals(HomeHeroStyle.STATS_RIBBON, restored.homeHeroStyle)
-        assertEquals(ExpressiveMiniPlayerTone.GLASS, restored.expressiveMiniPlayerTone)
+        assertEquals(HomeHeroStyle.COMPACT_STRIP, restored.homeHeroStyle)
+        assertEquals(ExpressiveMiniPlayerTone.SURFACE_GLASS, restored.expressiveMiniPlayerTone)
         assertFalse(restored.playerAmbientGlow)
         assertEquals(72f, restored.playerAmbientGlowIntensity)
         assertTrue(restored.playerVinylArtwork)
