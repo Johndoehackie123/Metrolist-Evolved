@@ -95,6 +95,7 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import com.metrolist.shared.constants.GridThumbnailHeight
 import com.metrolist.shared.constants.GridTileSpacing
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.constants.speedDialLayout
 import com.metrolist.shared.constants.thumbnailHeight
 import com.metrolist.shared.generated.resources.Res

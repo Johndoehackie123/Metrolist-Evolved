@@ -168,29 +168,49 @@ fun ExpressiveMiniPlayer(
         }
     val onContainer =
         when (tone) {
-            ExpressiveMiniPlayerTone.PRIMARY_CONTAINER -> scheme.onPrimaryContainer
-            ExpressiveMiniPlayerTone.SECONDARY_CONTAINER -> scheme.onSecondaryContainer
+            ExpressiveMiniPlayerTone.PRIMARY_CONTAINER -> {
+                scheme.onPrimaryContainer
+            }
+
+            ExpressiveMiniPlayerTone.SECONDARY_CONTAINER -> {
+                scheme.onSecondaryContainer
+            }
+
             ExpressiveMiniPlayerTone.SURFACE_GLASS,
             ExpressiveMiniPlayerTone.PURE_SURFACE,
-            -> scheme.onSurface
+            -> {
+                scheme.onSurface
+            }
         }
     val secondaryButtonBg =
         when (tone) {
-            ExpressiveMiniPlayerTone.PRIMARY_CONTAINER -> scheme.onPrimary
-            ExpressiveMiniPlayerTone.SECONDARY_CONTAINER -> scheme.surface
+            ExpressiveMiniPlayerTone.PRIMARY_CONTAINER -> {
+                scheme.onPrimary
+            }
+
+            ExpressiveMiniPlayerTone.SECONDARY_CONTAINER -> {
+                scheme.surface
+            }
+
             ExpressiveMiniPlayerTone.SURFACE_GLASS,
             ExpressiveMiniPlayerTone.PURE_SURFACE,
-            -> scheme.primaryContainer.copy(alpha = 0.55f)
+            -> {
+                scheme.primaryContainer.copy(alpha = 0.55f)
+            }
         }
     val secondaryButtonTint =
         when (tone) {
             ExpressiveMiniPlayerTone.PRIMARY_CONTAINER,
             ExpressiveMiniPlayerTone.SECONDARY_CONTAINER,
-            -> scheme.primary
+            -> {
+                scheme.primary
+            }
 
             ExpressiveMiniPlayerTone.SURFACE_GLASS,
             ExpressiveMiniPlayerTone.PURE_SURFACE,
-            -> scheme.onPrimaryContainer
+            -> {
+                scheme.onPrimaryContainer
+            }
         }
     val borderStroke =
         when (tone) {

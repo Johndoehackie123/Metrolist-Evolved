@@ -49,11 +49,19 @@ private val FloatingBarElementShadow = 6.dp
 private fun floatingCapsuleContainerColor(): Color {
     val scheme = MaterialTheme.colorScheme
     return when (Settings.shared.floatingBarStyle) {
-        FloatingBarStyle.FROSTED_GLASS -> scheme.surfaceContainerHigh.copy(alpha = 0.84f)
-        FloatingBarStyle.MINIMAL_FLAT -> scheme.surfaceContainer
+        FloatingBarStyle.FROSTED_GLASS -> {
+            scheme.surfaceContainerHigh.copy(alpha = 0.84f)
+        }
+
+        FloatingBarStyle.MINIMAL_FLAT -> {
+            scheme.surfaceContainer
+        }
+
         FloatingBarStyle.TONAL,
         FloatingBarStyle.ACCENT_OUTLINE,
-        -> scheme.surfaceContainerHigh
+        -> {
+            scheme.surfaceContainerHigh
+        }
     }
 }
 
