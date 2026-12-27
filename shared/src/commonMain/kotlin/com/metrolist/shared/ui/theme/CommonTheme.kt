@@ -35,6 +35,7 @@ import com.materialkolor.material3.dynamicColorScheme
 import com.materialkolor.score.Score
 import com.metrolist.shared.settings.MotionStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SignatureTheme
 import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 import com.metrolist.shared.ui.settings.IosAppearanceProvider
