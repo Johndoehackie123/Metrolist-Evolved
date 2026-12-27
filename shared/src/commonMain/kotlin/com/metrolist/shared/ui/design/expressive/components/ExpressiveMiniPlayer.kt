@@ -58,12 +58,14 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,6 +83,7 @@ import com.metrolist.shared.generated.resources.remove_from_favorites
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.ExpressiveMiniPlayerButton
+import com.metrolist.shared.settings.ExpressiveMiniPlayerTone
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.settings.expressiveMiniPlayerButtons
@@ -98,13 +101,26 @@ import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.rememberReducedMotion
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.tv.tvRowActions
+import com.metrolist.shared.ui.utils.turn
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 val ExpressiveMiniPlayerHeight = 64.dp
-private val ExpressiveMiniPlayerCornerRadius = 32.dp
 private val ExpressiveMiniPlayerRingedArtworkSize = 38.dp
 private val ExpressiveMiniPlayerProgressRingSize = 54.dp
+
+/** Height that grows with the expressive mini player title and artist line heights. */
+@Composable
+fun expressiveMiniPlayerHeight(): Dp =
+    with(LocalDensity.current) {
+        val titleLineHeight = MaterialTheme.typography.titleSmall.lineHeight
+        val subtitleLineHeight = MaterialTheme.typography.bodySmall.lineHeight
+        maxOf(
+            ExpressiveMiniPlayerHeight,
+            titleLineHeight.toDp() + subtitleLineHeight.toDp() + 4.dp + 16.dp,
+        )
+    }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -142,8 +158,45 @@ fun ExpressiveMiniPlayer(
     val buttons = settings.expressiveMiniPlayerButtons
     val haptics = rememberMetrolistHaptics()
     val scheme = MaterialTheme.colorScheme
-    val containerColor = scheme.primaryContainer
-    val onContainer = scheme.onPrimaryContainer
+    val tone = settings.expressiveMiniPlayerTone
+    val containerColor =
+        when (tone) {
+            ExpressiveMiniPlayerTone.PRIMARY_CONTAINER -> scheme.primaryContainer
+            ExpressiveMiniPlayerTone.SECONDARY_CONTAINER -> scheme.secondaryContainer
+            ExpressiveMiniPlayerTone.SURFACE_GLASS -> scheme.surfaceContainerHigh.copy(alpha = 0.88f)
+            ExpressiveMiniPlayerTone.PURE_SURFACE -> scheme.surfaceContainerHighest
+        }
+    val onContainer =
+        when (tone) {
+            ExpressiveMiniPlayerTone.PRIMARY_CONTAINER -> scheme.onPrimaryContainer
+            ExpressiveMiniPlayerTone.SECONDARY_CONTAINER -> scheme.onSecondaryContainer
+            ExpressiveMiniPlayerTone.SURFACE_GLASS,
+            ExpressiveMiniPlayerTone.PURE_SURFACE,
+            -> scheme.onSurface
+        }
+    val secondaryButtonBg =
+        when (tone) {
+            ExpressiveMiniPlayerTone.PRIMARY_CONTAINER -> scheme.onPrimary
+            ExpressiveMiniPlayerTone.SECONDARY_CONTAINER -> scheme.surface
+            ExpressiveMiniPlayerTone.SURFACE_GLASS,
+            ExpressiveMiniPlayerTone.PURE_SURFACE,
+            -> scheme.primaryContainer.copy(alpha = 0.55f)
+        }
+    val secondaryButtonTint =
+        when (tone) {
+            ExpressiveMiniPlayerTone.PRIMARY_CONTAINER,
+            ExpressiveMiniPlayerTone.SECONDARY_CONTAINER,
+            -> scheme.primary
+
+            ExpressiveMiniPlayerTone.SURFACE_GLASS,
+            ExpressiveMiniPlayerTone.PURE_SURFACE,
+            -> scheme.onPrimaryContainer
+        }
+    val borderStroke =
+        when (tone) {
+            ExpressiveMiniPlayerTone.SURFACE_GLASS -> BorderStroke(1.dp, scheme.primary.copy(alpha = 0.34f))
+            else -> BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f))
+        }
     val useVinyl = settings.playerVinylArtwork && settings.uiEnhancements
     val vinylSpin by rememberVinylRotation(isPlaying = active && isPlaying)
     val artworkShape =
@@ -169,12 +222,14 @@ fun ExpressiveMiniPlayer(
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     val playLabel = playbackActionLabel ?: stringResource(if (isPlaying) Res.string.pause else Res.string.play)
     var isFocused by remember { mutableStateOf(false) }
+    val playerHeight = expressiveMiniPlayerHeight()
 
     PlayerSheetSurface(
         modifier =
             modifier
                 .fillMaxWidth()
                 .onFocusChanged { isFocused = it.isFocused }
+                .tvRowActions()
                 .onPreviewKeyEvent { event ->
                     if (isFocused && event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
                         onDpadExpand()
@@ -182,7 +237,7 @@ fun ExpressiveMiniPlayer(
                     } else {
                         false
                     }
-                }.height(ExpressiveMiniPlayerHeight)
+                }.height(playerHeight)
                 .graphicsLayer {
                     translationX = dragOffsetX
                     alpha = if (isVisible) 1f else 0f
@@ -222,16 +277,16 @@ fun ExpressiveMiniPlayer(
                     },
                 ),
         onClick = onExpand,
-        cornerRadius = ExpressiveMiniPlayerCornerRadius,
+        cornerRadius = playerHeight / 2,
         expressive = true,
         color = containerColor,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
-        elevation = 4.dp,
+        border = borderStroke,
+        elevation = if (tone == ExpressiveMiniPlayerTone.PURE_SURFACE) 2.dp else 4.dp,
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp)) {
             val controlsMaxWidth = maxWidth * 0.5f
             Row(
-                modifier = Modifier.fillMaxWidth().height(ExpressiveMiniPlayerHeight),
+                modifier = Modifier.fillMaxWidth().height(playerHeight),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val showProgress = settings.showExpressiveMiniPlayerProgress && progressAvailable
@@ -245,12 +300,12 @@ fun ExpressiveMiniPlayer(
                         modifier =
                             Modifier
                                 .size(artworkSize)
-                                .graphicsLayer { rotationZ = if (useVinyl) 0f else artworkShapeRotation.value }
+                                .turn { if (useVinyl) 0f else artworkShapeRotation.value }
                                 .clip(artworkShape)
                                 .then(
                                     if (settings.expressiveMiniPlayerArtworkPlayback) {
                                         Modifier
-                                            .tvFocusHighlight(artworkShape, scale = 1f)
+                                            .tvFocusHighlight(artworkShape, scale = 1f, outlined = true)
                                             .clickable(
                                                 enabled = playbackEnabled,
                                                 role = Role.Button,
@@ -350,8 +405,13 @@ fun ExpressiveMiniPlayer(
                 if (buttons.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
                     Row(
-                        modifier = Modifier.widthIn(max = controlsMaxWidth).height(48.dp).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        // The buttons stay left to right in RTL languages, so an overflowing row also starts at its left end.
+                        modifier =
+                            Modifier
+                                .widthIn(max = controlsMaxWidth)
+                                .height(48.dp)
+                                .horizontalScroll(rememberScrollState(), reverseScrolling = layoutDirection == LayoutDirection.Rtl),
+                        horizontalArrangement = Arrangement.Absolute.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         buttons.forEach { button ->
@@ -360,8 +420,8 @@ fun ExpressiveMiniPlayer(
                                     ExpressiveMiniButton(
                                         icon = MetrolistIcons.Rounded.SkipPrevious,
                                         description = stringResource(Res.string.previous),
-                                        background = scheme.onPrimary,
-                                        tint = scheme.primary,
+                                        background = secondaryButtonBg,
+                                        tint = secondaryButtonTint,
                                         enabled = canSkipPrevious,
                                         onClick = onSkipPrevious,
                                     )
@@ -384,8 +444,8 @@ fun ExpressiveMiniPlayer(
                                     ExpressiveMiniButton(
                                         icon = MetrolistIcons.Rounded.SkipNext,
                                         description = stringResource(Res.string.next),
-                                        background = scheme.onPrimary,
-                                        tint = scheme.primary,
+                                        background = secondaryButtonBg,
+                                        tint = secondaryButtonTint,
                                         enabled = canSkipNext,
                                         onClick = onSkipNext,
                                     )
@@ -395,8 +455,8 @@ fun ExpressiveMiniPlayer(
                                     ExpressiveMiniButton(
                                         icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
                                         description = stringResource(Res.string.add_to_playlist),
-                                        background = scheme.onPrimary,
-                                        tint = scheme.primary,
+                                        background = secondaryButtonBg,
+                                        tint = secondaryButtonTint,
                                         enabled = onAddToPlaylist != null,
                                         onClick = {
                                             haptics.perform(HapticEvent.PRESS)
@@ -421,8 +481,8 @@ fun ExpressiveMiniPlayer(
                                                     Res.string.mini_player_subscribe_artist
                                                 },
                                             ),
-                                        background = scheme.onPrimary,
-                                        tint = scheme.primary,
+                                        background = secondaryButtonBg,
+                                        tint = secondaryButtonTint,
                                         enabled = onSubscribeToggle != null,
                                         onClick = {
                                             haptics.toggle(!isArtistSubscribed)
@@ -438,8 +498,8 @@ fun ExpressiveMiniPlayer(
                                             stringResource(
                                                 if (isLiked) Res.string.remove_from_favorites else Res.string.add_to_favorites,
                                             ),
-                                        background = scheme.onPrimary,
-                                        tint = if (isLiked) scheme.error else scheme.primary,
+                                        background = secondaryButtonBg,
+                                        tint = if (isLiked) scheme.error else secondaryButtonTint,
                                         enabled = onLike != null,
                                         onClick = {
                                             haptics.toggle(!isLiked)
@@ -469,7 +529,7 @@ private fun ExpressiveMiniButton(
         modifier =
             Modifier
                 .size(36.dp)
-                .tvFocusHighlight(CircleShape, scale = 1f)
+                .tvFocusHighlight(CircleShape, scale = 1f, outlined = true)
                 .clip(CircleShape)
                 .background(background)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick),

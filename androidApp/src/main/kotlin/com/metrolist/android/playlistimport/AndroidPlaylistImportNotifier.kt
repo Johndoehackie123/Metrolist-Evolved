@@ -21,6 +21,7 @@ object AndroidPlaylistImportNotifier {
     private const val RESULT_NOTIFICATION_ID = 4102
 
     private var lastProgressNotificationTime = 0L
+    private var lastSearchPaused = false
     private const val NOTIFICATION_THROTTLE_MS = 300L
 
     fun ensureChannel(context: Context) {
@@ -48,10 +49,14 @@ object AndroidPlaylistImportNotifier {
         statusText: String,
         current: Int,
         total: Int?,
+        searchPaused: Boolean,
     ) {
         val now = System.currentTimeMillis()
-        if (now - lastProgressNotificationTime < NOTIFICATION_THROTTLE_MS && current < (total ?: 0)) return
+        val throttled = now - lastProgressNotificationTime < NOTIFICATION_THROTTLE_MS && current < (total ?: 0)
+        // No later update corrects a pause that the throttle dropped.
+        if (throttled && searchPaused == lastSearchPaused) return
         lastProgressNotificationTime = now
+        lastSearchPaused = searchPaused
         context.getSystemService(NotificationManager::class.java)?.notify(
             PROGRESS_NOTIFICATION_ID,
             progressNotification(context, requestId, playlistTitle, statusText, current, total),
@@ -122,6 +127,7 @@ object AndroidPlaylistImportNotifier {
         playlistTitle: String,
         importedCount: Int,
         unimportedTracks: List<PlaylistImportManager.CsvTrack>,
+        searchLimited: Boolean,
     ) {
         ensureChannel(context)
         context.getSystemService(NotificationManager::class.java)?.cancel(PROGRESS_NOTIFICATION_ID)
@@ -130,7 +136,8 @@ object AndroidPlaylistImportNotifier {
             if (unimportedTracks.isEmpty()) {
                 context.getString(R.string.import_notification_success, importedCount, playlistTitle)
             } else {
-                context.getString(R.string.import_notification_partial, importedCount, playlistTitle, unimportedTracks.size)
+                val partial = context.getString(R.string.import_notification_partial, importedCount, playlistTitle, unimportedTracks.size)
+                if (searchLimited) partial + "\n" + context.getString(R.string.import_error_search_limited) else partial
             }
 
         val builder =

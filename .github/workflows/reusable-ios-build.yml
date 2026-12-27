@@ -41,6 +41,8 @@ on:
     secrets:
       SENTRY_AUTH_TOKEN:
         required: false
+      SENTRY_DSN:
+        required: false
       GRADLE_ENCRYPTION_KEY:
         required: false
       LYPRIO_BASE_URL:

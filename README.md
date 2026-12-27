@@ -97,8 +97,9 @@ Metrolist Evolved builds on Metrolist's multi-platform Material 3 Expressive fou
 - Discord Rich Presence with live synced lyrics, custom prefix styles, translated/romanized lyric support, configurable server member-list status, and scrobbling through Last.fm and ListenBrainz
 - No ads
 - Listen Together for shared playback online
-- Casting to Google Cast, F-Cast and SONOS devices, and over DLNA (Android and desktop)
+- Casting to Google Cast, F-Cast, SONOS and Sendspin devices and Music Assistant, and over DLNA (Android and desktop)
 - Backup and playlist imports from 30+ clients and 6 services
+- Spotify and Apple Music links that open the same music from search
 - Music recognition through Shazam
 - Lyrics with translation and romanization
 - Translations in over 15 languages
@@ -120,7 +121,7 @@ Metrolist Evolved builds on Metrolist's multi-platform Material 3 Expressive fou
 <p>Setup guides: <a href="docs/install/android.md">Android</a> · <a href="docs/install/ios.md">iOS</a> · <a href="docs/install/windows.md">Windows</a> · <a href="docs/install/macos.md">macOS</a> · <a href="docs/install/linux.md">Linux</a></p>
 
 <h3>Android</h3>
-<p><sub>Android 7+ · updates itself from inside the app</sub></p>
+<p><sub>Android 7+ · standard builds update in the app · <a href="docs/install/android.md#update-and-uninstall">FOSS updates</a></sub></p>
 <p>
   <a href="https://github.com/Johndoehackie123/Metrolist-Evolved/releases/latest/download/Metrolist.apk"><img alt="Download the stable Android APK" src="assets/badges/platform/android-stable.svg"></a>
   <a href="https://github.com/Johndoehackie123/Metrolist-Evolved/releases/download/nightly/Metrolist.apk"><img alt="Download the nightly Android APK" src="assets/badges/platform/android-nightly.svg"></a>
@@ -275,13 +276,9 @@ Metrolist uses these projects and services.
 
 <h1><a id="translations"></a>Translations</h1>
 
-[![Translation status](https://img.shields.io/weblate/progress/metrolist?style=for-the-badge&labelColor=0d1117)](https://hosted.weblate.org/engage/metrolist/)
+[![Crowdin](https://badges.crowdin.net/metrolist/localized.svg)](https://crowdin.com/project/metrolist)
 
-<p>We use Weblate to translate Metrolist. <a href="https://hosted.weblate.org/projects/Metrolist/">Contribute a translation</a>.</p>
-
-<a href="https://hosted.weblate.org/projects/Metrolist/">
-  <img src="https://hosted.weblate.org/widget/Metrolist/horizontal-auto.svg" alt="Translation status" />
-</a>
+<p>We use Crowdin to translate Metrolist. <a href="https://crowdin.com/project/metrolist">Contribute a translation</a>.</p>
 </div>
 
 <br>

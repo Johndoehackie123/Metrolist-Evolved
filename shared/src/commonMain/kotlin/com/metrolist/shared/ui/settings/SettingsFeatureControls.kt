@@ -38,7 +38,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.byValue
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -50,7 +49,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -86,7 +84,10 @@ import com.metrolist.shared.settings.ArtistArtworkStyle
 import com.metrolist.shared.settings.CornerStyle
 import com.metrolist.shared.settings.CurrentSongHighlightStyle
 import com.metrolist.shared.settings.DensityScale
+import com.metrolist.shared.settings.ExpressiveMiniPlayerTone
+import com.metrolist.shared.settings.FloatingBarStyle
 import com.metrolist.shared.settings.GridItemSize
+import com.metrolist.shared.settings.HomeHeroStyle
 import com.metrolist.shared.settings.IconStyle
 import com.metrolist.shared.settings.MotionStyle
 import com.metrolist.shared.settings.NavLabelVisibility
@@ -97,6 +98,7 @@ import com.metrolist.shared.settings.SurfaceCardStyle
 import com.metrolist.shared.settings.ThemeContrastLevel
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.ThemePaletteStyle
+import com.metrolist.shared.settings.TypographyScale
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.focusOutline
@@ -105,6 +107,7 @@ import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.lyricsProviderName
 import com.metrolist.shared.ui.theme.SignatureThemeCatalog
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.theme.themeColorScheme
@@ -211,8 +214,8 @@ private fun canvasContentSourceLabel(source: CanvasContentSource): String =
 internal fun LyricsProviderOrderSetting() {
     val settings = Settings.shared
     val haptics = rememberMetrolistHaptics()
-    val providerOrder = LyricsProvider.parseUserOrderFromStoredCsv(settings.lyricsProviderOrder)
-    val enabledProviders = LyricsProvider.parseEnabledFromStoredCsv(settings.lyricsEnabledProviders)
+    val providerOrder = settings.orderedLyricsProviders
+    val enabledProviders = settings.enabledLyricsProviders
 
     fun move(
         from: Int,
@@ -241,7 +244,7 @@ internal fun LyricsProviderOrderSetting() {
             modifier = Modifier.fillMaxWidth(),
         ) { index, provider, _ ->
             key(provider) {
-                val label = lyricsProviderLabel(provider)
+                val label = lyricsProviderName(provider)
                 ReorderableItem {
                     Column(Modifier.background(MaterialTheme.colorScheme.settingsRowContainerColor())) {
                         Row(
@@ -266,15 +269,7 @@ internal fun LyricsProviderOrderSetting() {
                             ExpressiveSwitch(
                                 checked = provider in enabledProviders,
                                 modifier = Modifier.semantics { contentDescription = label },
-                                onCheckedChange = { enabled ->
-                                    val updated = if (enabled) enabledProviders + provider else enabledProviders - provider
-                                    settings.lyricsEnabledProviders =
-                                        if (updated.isEmpty()) {
-                                            "NONE"
-                                        } else {
-                                            providerOrder.filter { it in updated }.joinToString(",") { it.name }
-                                        }
-                                },
+                                onCheckedChange = { settings.setLyricsProviderEnabled(provider, it) },
                             )
                         }
                         if (index < providerOrder.lastIndex) {
@@ -284,35 +279,8 @@ internal fun LyricsProviderOrderSetting() {
                 }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        val captionsLabel = stringResource(Res.string.lyrics_youtube_captions)
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(captionsLabel, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            ExpressiveSwitch(
-                checked = settings.lyricsYoutubeCaptionsEnabled,
-                modifier = Modifier.semantics { contentDescription = captionsLabel },
-                onCheckedChange = { settings.lyricsYoutubeCaptionsEnabled = it },
-            )
-        }
     }
 }
-
-@Composable
-private fun lyricsProviderLabel(provider: LyricsProvider): String =
-    when (provider) {
-        LyricsProvider.LYPRIO -> stringResource(Res.string.brand_lyprio)
-        LyricsProvider.BETTERLYRICS -> stringResource(Res.string.brand_better_lyrics)
-        LyricsProvider.LRCRED -> stringResource(Res.string.brand_lrcred)
-        LyricsProvider.UNISON -> stringResource(Res.string.brand_unison)
-        LyricsProvider.LIMUSIC -> stringResource(Res.string.brand_limusic)
-        LyricsProvider.LRCLIB -> stringResource(Res.string.brand_lrclib)
-        LyricsProvider.KUGOU -> stringResource(Res.string.brand_kugou)
-        LyricsProvider.PAXSENIX -> stringResource(Res.string.brand_paxsenix)
-        else -> provider.name
-    }
 
 @Composable
 private fun lyricsProviderDescription(provider: LyricsProvider): String =
@@ -326,6 +294,9 @@ private fun lyricsProviderDescription(provider: LyricsProvider): String =
             LyricsProvider.LRCLIB -> Res.string.lyrics_provider_lrclib_description
             LyricsProvider.KUGOU -> Res.string.lyrics_provider_kugou_description
             LyricsProvider.PAXSENIX -> Res.string.lyrics_provider_paxsenix_description
+            LyricsProvider.YOUTUBESUBTITLE -> Res.string.lyrics_provider_youtube_captions_description
+            LyricsProvider.YOUTUBE -> Res.string.lyrics_provider_youtube_music_description
+            LyricsProvider.SIMPMUSIC -> Res.string.lyrics_provider_simpmusic_description
             else -> Res.string.lyrics_provider_unknown_description
         },
     )
@@ -639,8 +610,10 @@ private fun Color.toHexRgb(): String {
 
 internal enum class AppearancePresetId {
     EXPRESSIVE_M3,
+    FROSTED_GLASS,
     CLASSIC_MATERIAL,
     SLEEK_MINIMAL,
+    EDITORIAL_VINYL,
     AMOLED_HIGH_CONTRAST,
     COMPACT_DENSE,
 }
@@ -655,7 +628,17 @@ internal fun Settings.matchesAppearancePreset(preset: AppearancePresetId): Boole
                 artistArtworkStyle == ArtistArtworkStyle.EXPRESSIVE_POLYGONS &&
                 currentSongHighlightStyle == CurrentSongHighlightStyle.EXPRESSIVE_PILL &&
                 motionStyle == MotionStyle.EXPRESSIVE &&
-                spinningNowPlayingArtwork
+                spinningNowPlayingArtwork &&
+                !playerVinylArtwork
+        }
+
+        AppearancePresetId.FROSTED_GLASS -> {
+            uiEnhancements &&
+                cornerStyle == CornerStyle.SQUIRCLE &&
+                surfaceCardStyle == SurfaceCardStyle.GLASS &&
+                floatingBarStyle == FloatingBarStyle.FROSTED_GLASS &&
+                expressiveMiniPlayerTone == ExpressiveMiniPlayerTone.SURFACE_GLASS &&
+                playerGlassControlDock
         }
 
         AppearancePresetId.CLASSIC_MATERIAL -> {
@@ -676,6 +659,15 @@ internal fun Settings.matchesAppearancePreset(preset: AppearancePresetId): Boole
                 currentSongHighlightStyle == CurrentSongHighlightStyle.SUBTLE_TINT &&
                 navLabelVisibility == NavLabelVisibility.SELECTED_ONLY &&
                 !spinningNowPlayingArtwork
+        }
+
+        AppearancePresetId.EDITORIAL_VINYL -> {
+            uiEnhancements &&
+                typographyScale == TypographyScale.EDITORIAL &&
+                boldHeadings &&
+                playerVinylArtwork &&
+                homeHeroStyle == HomeHeroStyle.MINIMAL_GREETING &&
+                cornerStyle == CornerStyle.ROUNDED
         }
 
         AppearancePresetId.AMOLED_HIGH_CONTRAST -> {
@@ -701,14 +693,34 @@ internal fun Settings.applyAppearancePreset(preset: AppearancePresetId) {
             themeContrastLevel = ThemeContrastLevel.SYSTEM
             cornerStyle = CornerStyle.EXPRESSIVE
             surfaceCardStyle = SurfaceCardStyle.EXPRESSIVE
+            typographyScale = TypographyScale.STANDARD
+            boldHeadings = false
             iconStyle = IconStyle.EXPRESSIVE
             navLabelVisibility = NavLabelVisibility.ALWAYS
+            floatingBarStyle = FloatingBarStyle.TONAL
             slimNavBar = false
             artistArtworkStyle = ArtistArtworkStyle.EXPRESSIVE_POLYGONS
             currentSongHighlightStyle = CurrentSongHighlightStyle.EXPRESSIVE_PILL
             motionStyle = MotionStyle.EXPRESSIVE
             spinningNowPlayingArtwork = true
+            playerVinylArtwork = false
+            homeHeroStyle = HomeHeroStyle.EXPRESSIVE_BANNER
+            expressiveMiniPlayerTone = ExpressiveMiniPlayerTone.PRIMARY_CONTAINER
             gridItemSize = GridItemSize.BIG
+        }
+
+        AppearancePresetId.FROSTED_GLASS -> {
+            uiEnhancements = true
+            cornerStyle = CornerStyle.SQUIRCLE
+            surfaceCardStyle = SurfaceCardStyle.GLASS
+            floatingBarStyle = FloatingBarStyle.FROSTED_GLASS
+            expressiveMiniPlayerTone = ExpressiveMiniPlayerTone.SURFACE_GLASS
+            playerGlassControlDock = true
+            playerAmbientGlow = true
+            playerAmbientGlowIntensity = 58f
+            floatingNavBar = true
+            iconStyle = IconStyle.ROUNDED
+            motionStyle = MotionStyle.EXPRESSIVE
         }
 
         AppearancePresetId.CLASSIC_MATERIAL -> {
@@ -717,13 +729,17 @@ internal fun Settings.applyAppearancePreset(preset: AppearancePresetId) {
             themeContrastLevel = ThemeContrastLevel.STANDARD
             cornerStyle = CornerStyle.ROUNDED
             surfaceCardStyle = SurfaceCardStyle.TONAL
+            typographyScale = TypographyScale.STANDARD
+            boldHeadings = false
             iconStyle = IconStyle.ROUNDED
             navLabelVisibility = NavLabelVisibility.ALWAYS
+            floatingBarStyle = FloatingBarStyle.TONAL
             slimNavBar = false
             artistArtworkStyle = ArtistArtworkStyle.CIRCLE
             currentSongHighlightStyle = CurrentSongHighlightStyle.ROUNDED_CARD
             motionStyle = MotionStyle.STANDARD
             spinningNowPlayingArtwork = false
+            playerVinylArtwork = false
             gridItemSize = GridItemSize.BIG
         }
 
@@ -733,11 +749,29 @@ internal fun Settings.applyAppearancePreset(preset: AppearancePresetId) {
             surfaceCardStyle = SurfaceCardStyle.OUTLINED
             iconStyle = IconStyle.OUTLINED
             navLabelVisibility = NavLabelVisibility.SELECTED_ONLY
+            floatingBarStyle = FloatingBarStyle.MINIMAL_FLAT
             slimNavBar = false
             artistArtworkStyle = ArtistArtworkStyle.ROUNDED_SQUARE
             currentSongHighlightStyle = CurrentSongHighlightStyle.SUBTLE_TINT
+            homeHeroStyle = HomeHeroStyle.MINIMAL_GREETING
             motionStyle = MotionStyle.STANDARD
             spinningNowPlayingArtwork = false
+            playerVinylArtwork = false
+        }
+
+        AppearancePresetId.EDITORIAL_VINYL -> {
+            uiEnhancements = true
+            cornerStyle = CornerStyle.ROUNDED
+            surfaceCardStyle = SurfaceCardStyle.ELEVATED
+            typographyScale = TypographyScale.EDITORIAL
+            boldHeadings = true
+            playerVinylArtwork = true
+            playerAmbientGlow = true
+            playerAmbientGlowIntensity = 54f
+            homeHeroStyle = HomeHeroStyle.MINIMAL_GREETING
+            expressiveMiniPlayerTone = ExpressiveMiniPlayerTone.PURE_SURFACE
+            artistArtworkStyle = ArtistArtworkStyle.CIRCLE
+            motionStyle = MotionStyle.EXPRESSIVE
         }
 
         AppearancePresetId.AMOLED_HIGH_CONTRAST -> {
@@ -747,6 +781,7 @@ internal fun Settings.applyAppearancePreset(preset: AppearancePresetId) {
             themeContrastLevel = ThemeContrastLevel.HIGH
             cornerStyle = CornerStyle.EXPRESSIVE
             surfaceCardStyle = SurfaceCardStyle.OUTLINED
+            floatingBarStyle = FloatingBarStyle.ACCENT_OUTLINE
             iconStyle = IconStyle.FILLED
             currentSongHighlightStyle = CurrentSongHighlightStyle.EXPRESSIVE_PILL
             motionStyle = MotionStyle.EXPRESSIVE
@@ -756,6 +791,8 @@ internal fun Settings.applyAppearancePreset(preset: AppearancePresetId) {
             uiEnhancements = true
             cornerStyle = CornerStyle.ROUNDED
             surfaceCardStyle = SurfaceCardStyle.EXPRESSIVE
+            typographyScale = TypographyScale.COMPACT
+            homeHeroStyle = HomeHeroStyle.COMPACT_STRIP
             navLabelVisibility = NavLabelVisibility.HIDDEN
             slimNavBar = true
             gridItemSize = GridItemSize.SMALL
@@ -777,6 +814,11 @@ internal fun AppearancePresetsSetting(onSettingValueChanged: () -> Unit) {
                 stringResource(Res.string.appearance_preset_expressive_desc),
             ),
             Triple(
+                AppearancePresetId.FROSTED_GLASS,
+                stringResource(Res.string.appearance_preset_frosted_glass),
+                stringResource(Res.string.appearance_preset_frosted_glass_desc),
+            ),
+            Triple(
                 AppearancePresetId.CLASSIC_MATERIAL,
                 stringResource(Res.string.appearance_preset_classic),
                 stringResource(Res.string.appearance_preset_classic_desc),
@@ -785,6 +827,11 @@ internal fun AppearancePresetsSetting(onSettingValueChanged: () -> Unit) {
                 AppearancePresetId.SLEEK_MINIMAL,
                 stringResource(Res.string.appearance_preset_minimal),
                 stringResource(Res.string.appearance_preset_minimal_desc),
+            ),
+            Triple(
+                AppearancePresetId.EDITORIAL_VINYL,
+                stringResource(Res.string.appearance_preset_editorial_vinyl),
+                stringResource(Res.string.appearance_preset_editorial_vinyl_desc),
             ),
             Triple(
                 AppearancePresetId.AMOLED_HIGH_CONTRAST,
@@ -902,6 +949,10 @@ internal fun signatureThemeTitle(theme: SignatureTheme): String =
         SignatureTheme.SAKURA_BLOSSOM -> stringResource(Res.string.signature_theme_sakura_blossom)
         SignatureTheme.CRIMSON_VELVET -> stringResource(Res.string.signature_theme_crimson_velvet)
         SignatureTheme.DESERT_GOLD -> stringResource(Res.string.signature_theme_desert_gold)
+        SignatureTheme.EVERFOREST_SAGE -> stringResource(Res.string.signature_theme_everforest_sage)
+        SignatureTheme.KANAGAWA_WAVE -> stringResource(Res.string.signature_theme_kanagawa_wave)
+        SignatureTheme.MONOKAI_SPECTRUM -> stringResource(Res.string.signature_theme_monokai_spectrum)
+        SignatureTheme.MATCHA_LATTE -> stringResource(Res.string.signature_theme_matcha_latte)
     }
 
 @Composable
@@ -924,6 +975,10 @@ private fun signatureThemeSubtitle(theme: SignatureTheme): String =
         SignatureTheme.SAKURA_BLOSSOM -> stringResource(Res.string.signature_theme_sakura_blossom_subtitle)
         SignatureTheme.CRIMSON_VELVET -> stringResource(Res.string.signature_theme_crimson_velvet_subtitle)
         SignatureTheme.DESERT_GOLD -> stringResource(Res.string.signature_theme_desert_gold_subtitle)
+        SignatureTheme.EVERFOREST_SAGE -> stringResource(Res.string.signature_theme_everforest_sage_subtitle)
+        SignatureTheme.KANAGAWA_WAVE -> stringResource(Res.string.signature_theme_kanagawa_wave_subtitle)
+        SignatureTheme.MONOKAI_SPECTRUM -> stringResource(Res.string.signature_theme_monokai_spectrum_subtitle)
+        SignatureTheme.MATCHA_LATTE -> stringResource(Res.string.signature_theme_matcha_latte_subtitle)
     }
 
 @Composable
@@ -1188,7 +1243,7 @@ fun SettingsMainSwitch(
                     enabled = enabled,
                     role = Role.Switch,
                     interactionSource = interactionSource,
-                    indication = ripple(),
+                    indication = ripple(enableFocusIndication = false),
                     onValueChange = {
                         haptics.toggle(it)
                         onCheckedChange(it)

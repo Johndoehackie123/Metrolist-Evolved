@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -136,6 +135,7 @@ fun MetrolistNavigationScaffold(
     selectedItemFocusRequester: FocusRequester = FocusRequester.Default,
     bottomExitFocusRequester: FocusRequester = FocusRequester.Default,
     contentFocusRequester: FocusRequester = FocusRequester.Default,
+    acceptsFocus: () -> Boolean = { true },
     onScrollToTop: (Screen) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -232,13 +232,11 @@ fun MetrolistNavigationScaffold(
                 navigationRailContainerColor = Color.Transparent,
             ),
         containerColor = Color.Transparent,
-        isSidebarExpanded = false,
-        isSidebarExpandable = false,
         navigationItemVerticalArrangement = Arrangement.Center,
         itemModifier = { screen ->
             val index = screens.indexOf(screen)
             searchLongPressModifier(screen)
-                .focusProperties { canFocus = navigationVisible }
+                .focusProperties { canFocus = navigationVisible && acceptsFocus() }
                 .tvFocusHighlight(
                     shape = RoundedCornerShape(16.dp),
                     scale = 1.04f,

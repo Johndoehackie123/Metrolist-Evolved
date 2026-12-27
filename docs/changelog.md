@@ -1,3 +1,13 @@
+---v14.8.0
+# Metrolist Evolved 14.8.0
+Metrolist Evolved 14.8.0 integrates the latest upstream Metrolist features, engine upgrades, and bug fixes (579 commits through `63043778`) while expanding Metrolist Evolved's customizable UI toolkit with new Signature Themes, appearance presets, typography controls, custom corner geometry, Home hero layouts, floating bar finishes, and player lighting controls.
+
+## Highlights
+- **Latest Upstream Metrolist Sync**: Integrated upstream improvements including offline-mode network gating & automatic download resumption, InnerTubeX `94704234` extraction updates, Amazon Music & playlist import enhancements, faster cold start & quantized dynamic color transitions, Discord `{playlist}` token support, FOSS/standard flavor architecture, and dozens of playback, queue, lyrics, and library fixes
+- **20 Signature Themes & New One-Tap Style Presets**: Added *Everforest Sage*, *Kanagawa Wave*, *Monokai Spectrum*, and *Matcha Latte* to the Signature Theme Gallery, plus two new one-tap Appearance Presets (*Frosted Glass* and *Editorial Vinyl*)
+- **Typography Scale, Bold Headings & Custom Corner Geometry**: Added **Typography scale & style** (*Compact*, *Standard*, *Comfortable*, *Editorial display*), **High-emphasis headings**, **Smooth squircle** corners, and a **Custom corner radius** slider (`0–36 dp`) in **Settings → Appearance**
+- **Home Hero Layouts, Floating Bar Surfaces & Mini-Player Tones**: Customize the Home hero header (*Expressive banner*, *Compact resume strip*, or *Minimal greeting*), floating navigation & top bar surface finish (*Tonal capsule*, *Frosted glass*, *Accent outline*, *Minimal flat*), Expressive Mini-Player capsule color tone (*Primary accent*, *Secondary tonal*, *Translucent glass*, *Neutral surface*), and **Ambient glow intensity** (`10%–90%`) in Player Style
+
 ---v14.7.0
 # Metrolist Evolved 14.7.0
 Metrolist Evolved 14.7.0 adds comprehensive **Android Live Updates** support (`ProgressStyle` & `BigTextStyle` promoted ongoing notifications on Android 16+), bringing real-time synced lyrics, track progress capsules, sleep timer countdowns, and promoted background transfer progress directly to the Android status bar, lock screen, and Always-On Display.

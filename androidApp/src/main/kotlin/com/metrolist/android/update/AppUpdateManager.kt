@@ -11,12 +11,14 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.storage.StorageManager
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.getSystemService
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
@@ -47,6 +49,7 @@ import okhttp3.Call
 import okhttp3.Request
 import org.jetbrains.compose.resources.getString
 import java.io.File
+import java.io.IOException
 import java.lang.ref.WeakReference
 import java.security.MessageDigest
 import java.util.UUID
@@ -119,6 +122,7 @@ sealed interface AppUpdateState {
         val file: File,
         val installing: Boolean = false,
         val verified: Boolean = true,
+        val installError: String? = null,
     ) : AppUpdateState
 
     data class Error(
@@ -127,6 +131,16 @@ sealed interface AppUpdateState {
         val errorMessage: String? = null,
     ) : AppUpdateState
 }
+
+val AppUpdateState.pendingRelease: GitHubRelease?
+    get() =
+        when (this) {
+            is AppUpdateState.Available -> release
+            is AppUpdateState.Downloading -> release
+            is AppUpdateState.Downloaded -> release
+            is AppUpdateState.Error -> release
+            else -> null
+        }
 
 enum class UpdateFailure { CHECK, NO_APK, DOWNLOAD, DIGEST, SIGNATURE_CONFLICT, INSTALL }
 
@@ -142,10 +156,12 @@ object AppUpdateManager {
 
     val currentVersion: String = BuildConfig.VERSION_NAME
 
-    private val client =
+    private val client by lazy {
         sharedOkHttpClient
             .newBuilder()
             .build()
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
     private val mutableState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     private val mutableReleases = MutableStateFlow<List<GitHubRelease>>(emptyList())
@@ -169,6 +185,7 @@ object AppUpdateManager {
     private fun nextAttemptToken(): String = UUID.randomUUID().toString().also { currentAttemptToken = it }
 
     fun ensureNotificationChannel(context: Context) {
+        if (!BuildConfig.UPDATER_ENABLED) return
         NotificationManagerCompat.from(context).createNotificationChannel(
             NotificationChannelCompat
                 .Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
@@ -354,6 +371,7 @@ object AppUpdateManager {
         crashRecovery: Boolean = false,
         skipVerification: Boolean = false,
     ) {
+        if (!BuildConfig.UPDATER_ENABLED) return
         if (!downloadOnce(context, release, crashRecovery, skipVerification) || !release.isNightly) return
         // A nightly rebuilt after the check replaced its asset. The fresh digest still comes from the GitHub API,
         // and the signing-key check still applies to the new package.
@@ -553,6 +571,7 @@ object AppUpdateManager {
         release: GitHubRelease,
         playbackActive: Flow<Boolean>,
     ) {
+        if (!BuildConfig.UPDATER_ENABLED) return
         // After a failed install (root revoked, Shizuku stopped) wait for the next launch instead of retrying hourly.
         if (autoInstallFailed || !Settings.shared.autoInstallUpdates || !canInstallWithoutPrompt(context)) return
         if (!autoInstallRunning.compareAndSet(false, true)) return
@@ -582,10 +601,11 @@ object AppUpdateManager {
         crashRecovery: Boolean = false,
     ): Boolean =
         withContext(Dispatchers.IO) {
+            if (!BuildConfig.UPDATER_ENABLED) return@withContext false
             nextAttemptToken()
             cancelInstallPromptNotification(context)
             cancelInstallResultNotification(context)
-            mutableState.value = downloaded.copy(installing = true)
+            mutableState.value = downloaded.copy(installing = true, installError = null)
             if (!downloaded.file.isFile || (downloaded.verified && !verifyApkIdentity(context, downloaded.file))) {
                 downloaded.file.delete()
                 mutableState.value = AppUpdateState.Available(downloaded.release)
@@ -649,11 +669,18 @@ object AppUpdateManager {
                     mutableState.value = downloaded.copy(installing = false)
                     return@withContext true
                 }
+                val status =
+                    if (error is IOException && !hasInstallSpace(context, downloaded.file.length())) {
+                        PackageInstaller.STATUS_FAILURE_STORAGE
+                    } else {
+                        PackageInstaller.STATUS_FAILURE
+                    }
+                val message = resolveInstallErrorMessage(context, status, error.localizedMessage, crashRecovery)
                 mutableState.value =
                     if (downloaded.file.isFile) {
-                        downloaded.copy(installing = false)
+                        downloaded.copy(installing = false, installError = message)
                     } else {
-                        AppUpdateState.Error(UpdateFailure.INSTALL, downloaded.release, error.localizedMessage)
+                        AppUpdateState.Error(UpdateFailure.INSTALL, downloaded.release, message)
                     }
             }.isSuccess
         }
@@ -678,6 +705,21 @@ object AppUpdateManager {
     ): File? =
         File(File(context.cacheDir, "updates"), "Metrolist-${release.version}.apk")
             .takeIf { it.isFile && it.length() > 0L }
+
+    // Android refuses an install that would cut into its low-storage reserve, so usable space alone looks sufficient.
+    @SuppressLint("UsableSpace")
+    private fun hasInstallSpace(
+        context: Context,
+        bytes: Long,
+    ): Boolean =
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val storage = checkNotNull(context.getSystemService<StorageManager>())
+                storage.getAllocatableBytes(storage.getUuidForPath(context.filesDir)) >= bytes
+            } else {
+                context.filesDir.usableSpace >= bytes
+            }
+        }.getOrDefault(true)
 
     internal fun launchConfirmationPrompt(
         context: Context,

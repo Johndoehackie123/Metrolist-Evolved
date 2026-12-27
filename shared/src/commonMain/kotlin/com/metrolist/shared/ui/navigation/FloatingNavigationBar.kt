@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.settings.FloatingBarStyle
 import com.metrolist.shared.settings.NavLabelVisibility
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SurfaceCardStyle
@@ -97,6 +98,45 @@ private fun <T> FloatingNavigationBar(
 ) {
     val pillItems = items.filter { it.key != separateKey }
     val separateItem = items.firstOrNull { it.key == separateKey }
+    val scheme = MaterialTheme.colorScheme
+    val barStyle = Settings.shared.floatingBarStyle
+    val barColor =
+        when {
+            barStyle == FloatingBarStyle.FROSTED_GLASS || Settings.shared.surfaceCardStyle == SurfaceCardStyle.GLASS -> {
+                scheme.surfaceContainerHigh.copy(alpha = 0.84f)
+            }
+
+            barStyle == FloatingBarStyle.ACCENT_OUTLINE -> {
+                scheme.surfaceContainerHigh
+            }
+
+            else -> {
+                scheme.surfaceContainer
+            }
+        }
+    val barBorder =
+        when (barStyle) {
+            FloatingBarStyle.FROSTED_GLASS -> {
+                BorderStroke(1.dp, scheme.primary.copy(alpha = 0.32f))
+            }
+
+            FloatingBarStyle.ACCENT_OUTLINE -> {
+                BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.55f))
+            }
+
+            FloatingBarStyle.MINIMAL_FLAT -> {
+                BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.45f))
+            }
+
+            FloatingBarStyle.TONAL -> {
+                if (Settings.shared.uiEnhancements) {
+                    BorderStroke(1.dp, scheme.primary.copy(alpha = 0.24f))
+                } else {
+                    null
+                }
+            }
+        }
+    val barShadow = if (barStyle == FloatingBarStyle.MINIMAL_FLAT) 0.dp else FloatingBarShadow
 
     Row(
         modifier =
@@ -110,20 +150,10 @@ private fun <T> FloatingNavigationBar(
         Surface(
             modifier = Modifier.wrapContentWidth().height(FloatingBarHeight),
             shape = CircleShape,
-            color =
-                if (Settings.shared.surfaceCardStyle == SurfaceCardStyle.GLASS) {
-                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainer
-                },
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border =
-                if (Settings.shared.uiEnhancements) {
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f))
-                } else {
-                    null
-                },
-            shadowElevation = FloatingBarShadow,
+            color = barColor,
+            contentColor = scheme.onSurface,
+            border = barBorder,
+            shadowElevation = barShadow,
         ) {
             Row(
                 modifier = Modifier.wrapContentWidth().padding(horizontal = 8.dp),
@@ -144,11 +174,11 @@ private fun <T> FloatingNavigationBar(
         if (separateItem != null) {
             val selected = separateItem.key == selectedKey
             val container by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                if (selected) scheme.secondaryContainer else barColor,
                 label = "floatingSearchContainer",
             )
             val content by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                if (selected) scheme.onSecondaryContainer else scheme.onSurface,
                 label = "floatingSearchContent",
             )
             Surface(
@@ -157,7 +187,8 @@ private fun <T> FloatingNavigationBar(
                 shape = CircleShape,
                 color = container,
                 contentColor = content,
-                shadowElevation = FloatingBarShadow,
+                border = barBorder,
+                shadowElevation = barShadow,
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     Icon(
@@ -210,7 +241,7 @@ private fun <T> FloatingNavigationItem(
                     onClick = onClick,
                     role = Role.Tab,
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(),
+                    indication = ripple(enableFocusIndication = false),
                 ).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,

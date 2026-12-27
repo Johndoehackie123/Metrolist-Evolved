@@ -18,6 +18,7 @@ data class DiscordActivity(
     val button1Url: String?,
     val button2Label: String?,
     val button2Url: String?,
+    val songUrl: String? = null,
     val statusDisplayType: Int? = null,
 ) {
     companion object {

@@ -66,6 +66,7 @@ import com.metrolist.android.update.PrivilegedAccess
 import com.metrolist.android.update.UpdateFailure
 import com.metrolist.android.update.UpdateInstallMethod
 import com.metrolist.android.update.formatReleaseAge
+import com.metrolist.android.update.pendingRelease
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
@@ -85,6 +86,7 @@ import com.metrolist.shared.generated.resources.crash_updates_checking
 import com.metrolist.shared.generated.resources.crash_updates_date
 import com.metrolist.shared.generated.resources.crash_updates_digest_failed
 import com.metrolist.shared.generated.resources.crash_updates_download_failed
+import com.metrolist.shared.generated.resources.crash_updates_downloading_title
 import com.metrolist.shared.generated.resources.crash_updates_error
 import com.metrolist.shared.generated.resources.crash_updates_force_install
 import com.metrolist.shared.generated.resources.crash_updates_install
@@ -117,6 +119,7 @@ import com.metrolist.shared.generated.resources.updates_checking
 import com.metrolist.shared.generated.resources.updates_date
 import com.metrolist.shared.generated.resources.updates_digest_failed
 import com.metrolist.shared.generated.resources.updates_download_failed
+import com.metrolist.shared.generated.resources.updates_downloading_title
 import com.metrolist.shared.generated.resources.updates_error
 import com.metrolist.shared.generated.resources.updates_force_install
 import com.metrolist.shared.generated.resources.updates_install
@@ -416,7 +419,7 @@ private fun statusItem(
     state: AppUpdateState,
     onClick: () -> Unit,
 ): SettingsSubScreenItem {
-    val pending = state.release != null
+    val pending = state.pendingRelease != null
     return SettingsSubScreenItem(
         title = stringResource(Res.string.updates_title),
         description =
@@ -445,16 +448,6 @@ private fun statusItem(
         onClick = onClick,
     )
 }
-
-private val AppUpdateState.release: GitHubRelease?
-    get() =
-        when (this) {
-            is AppUpdateState.Available -> release
-            is AppUpdateState.Downloading -> release
-            is AppUpdateState.Downloaded -> release
-            is AppUpdateState.Error -> release
-            else -> null
-        }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -533,8 +526,9 @@ fun UpdateDetailsScreen(
     }
 
     val current = state
-    val release = current.release
-    val installing = current is AppUpdateState.Downloading || (current as? AppUpdateState.Downloaded)?.installing == true
+    val release = current.pendingRelease
+    val downloading = current is AppUpdateState.Downloading
+    val installing = (current as? AppUpdateState.Downloaded)?.installing == true
     val title =
         when {
             current is AppUpdateState.Error -> {
@@ -573,6 +567,10 @@ fun UpdateDetailsScreen(
                         stringResource(if (crashRecovery) Res.string.crash_updates_error else Res.string.updates_error)
                     }
                 }
+            }
+
+            downloading -> {
+                stringResource(if (crashRecovery) Res.string.crash_updates_downloading_title else Res.string.updates_downloading_title)
             }
 
             installing -> {
@@ -752,14 +750,14 @@ fun UpdateDetailsScreen(
             ) {
                 Text(title, style = MaterialTheme.typography.headlineLarge)
 
-                if (installing || current is AppUpdateState.Checking) {
+                if (downloading || installing || current is AppUpdateState.Checking) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (current is AppUpdateState.Downloading) {
                             LinearWavyProgressIndicator(progress = { current.progress / 100f }, modifier = Modifier.fillMaxWidth())
                         } else {
                             LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                         }
-                        if (installing) {
+                        if (downloading || installing) {
                             val waitingForInstaller = current is AppUpdateState.Downloaded && current.installing
                             Text(
                                 text =
@@ -780,7 +778,8 @@ fun UpdateDetailsScreen(
                 }
 
                 val installFailure = (current as? AppUpdateState.Error)?.takeIf { it.failure == UpdateFailure.INSTALL }
-                val installDetail = installFailure?.errorMessage?.takeIf { it.isNotBlank() }
+                val installDetail =
+                    (installFailure?.errorMessage ?: (current as? AppUpdateState.Downloaded)?.installError)?.takeIf { it.isNotBlank() }
                 when {
                     installDetail != null -> {
                         Text(
