@@ -47,7 +47,6 @@ import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.styledIcon
 import com.metrolist.shared.ui.screens.localizedHiddenLibraryItem
-import com.metrolist.shared.utils.isCrashReportingAvailable
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -148,30 +147,32 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                 ) { settings.blockScreenshots = it }
             }
         }
-        group("diagnostics", stringResource(Res.string.privacy_diagnostics)) {
-            if (isCrashReportingAvailable()) {
-                switch(
-                    id = "sentry",
-                    title = stringResource(Res.string.sentry_reporting),
-                    description = stringResource(Res.string.sentry_reporting_desc),
-                    checked = settings.sentryEnabled,
-                ) {
-                    host.onSettingChanged(SettingsChangeEffect.SENTRY, it)
+        if (host.crashReportingAvailable || host.platform != SettingsPlatform.ANDROID || host.privacyDiagnosticActions.isNotEmpty()) {
+            group("diagnostics", stringResource(Res.string.privacy_diagnostics)) {
+                if (host.crashReportingAvailable) {
+                    switch(
+                        id = "sentry",
+                        title = stringResource(Res.string.sentry_reporting),
+                        description = stringResource(Res.string.sentry_reporting_desc),
+                        checked = settings.sentryEnabled,
+                    ) {
+                        host.onSettingChanged(SettingsChangeEffect.SENTRY, it)
+                    }
                 }
-            }
-            if (host.platform != SettingsPlatform.ANDROID) {
-                switch(
-                    id = "diagnosticLogging",
-                    title = stringResource(Res.string.settings_diagnostic_logging),
-                    description = stringResource(Res.string.settings_diagnostic_logging_description),
-                    checked = settings.enableLogging,
-                ) {
-                    settings.enableLogging = it
-                    host.onSettingChanged(SettingsChangeEffect.LOGGING, it)
+                if (host.platform != SettingsPlatform.ANDROID) {
+                    switch(
+                        id = "diagnosticLogging",
+                        title = stringResource(Res.string.settings_diagnostic_logging),
+                        description = stringResource(Res.string.settings_diagnostic_logging_description),
+                        checked = settings.enableLogging,
+                    ) {
+                        settings.enableLogging = it
+                        host.onSettingChanged(SettingsChangeEffect.LOGGING, it)
+                    }
                 }
-            }
-            host.privacyDiagnosticActions.forEach { item ->
-                action(item.id, item.title, item.description, enabled = item.enabled, onClick = item.onClick)
+                host.privacyDiagnosticActions.forEach { item ->
+                    action(item.id, item.title, item.description, enabled = item.enabled, onClick = item.onClick)
+                }
             }
         }
         group("blocklists", stringResource(Res.string.privacy_blocklists)) {

@@ -1,15 +1,18 @@
 package com.metrolist.shared.settings
 
 import com.metrolist.shared.constants.AutoDownloadPlaylistAdditionsKey
+import com.metrolist.shared.constants.AutoInstallUpdatesKey
 import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
 import com.metrolist.shared.constants.DownloadedCollectionSortKey
 import com.metrolist.shared.constants.KeepDownloadedPlaylistsJsonKey
+import com.metrolist.shared.constants.UpdateInstallMethodKey
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import com.russhwolf.settings.Settings as MultiplatformSettings
@@ -129,6 +132,32 @@ class LegacySettingsMigrationTest {
     }
 
     @Test
+    fun restoreSkipsSettingsThisVersionNoLongerReads() {
+        val backup =
+            PortableSettings(
+                entries =
+                    listOf(
+                        PortableSetting("obsoleteFutureSetting", SettingType.BOOLEAN, "true"),
+                        PortableSetting("dynamicTheme", SettingType.STRING, "retyped"),
+                        PortableSetting("keepScreenOn", SettingType.BOOLEAN, "true"),
+                        PortableSetting("hideExplicit", SettingType.BOOLEAN, "true"),
+                    ),
+            )
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        settings.importBackupSettings(backup)
+        assertTrue(settings.hideExplicit)
+        assertEquals(KeepScreenOnMode.PLAYER_AND_LYRICS, settings.keepScreenOnMode)
+        assertFalse(backing.hasKey("obsoleteFutureSetting"))
+        assertFalse(backing.hasKey("dynamicTheme"))
+        assertFailsWith<IllegalArgumentException> {
+            settings
+                .importBackupSettings(PortableSettings(entries = listOf(PortableSetting("hideExplicit", SettingType.BOOLEAN, "damaged"))))
+        }
+        assertTrue(settings.hideExplicit)
+    }
+
+    @Test
     fun changingAudioFocusLeavesPortableBackupsCompatibleWithOlderReaders() {
         val settings = Settings(MapSettings())
         val original = settings.exportBackupSettings()
@@ -136,6 +165,20 @@ class LegacySettingsMigrationTest {
         assertEquals(original, settings.exportBackupSettings())
         settings.playAlongsideOtherApps = false
         assertEquals(original, settings.exportBackupSettings())
+    }
+
+    @Test
+    fun restoredEndpointReachesOnlyProvidersWithAnEditableOne() {
+        val settings = Settings(MapSettings())
+        val endpoint = "http://192.168.1.10:11434/v1/chat/completions"
+        settings.importBackupSettings(
+            PortableSettings(entries = listOf(PortableSetting("lyricsAiBaseUrl", SettingType.STRING, endpoint))),
+        )
+        for (provider in listOf("OpenAI", "Anthropic", "OpenAI-compatible")) settings.setLyricsAiApiKey(provider, "key")
+
+        assertEquals("key" to "https://api.openai.com/v1/chat/completions", settings.lyricsAiCredentials("OpenAI"))
+        assertEquals("key" to "https://api.anthropic.com/v1/messages", settings.lyricsAiCredentials("Anthropic"))
+        assertEquals("key" to endpoint, settings.lyricsAiCredentials("OpenAI-compatible"))
     }
 
     @Test
@@ -149,6 +192,26 @@ class LegacySettingsMigrationTest {
         settings.restoreBackupSettingsSnapshot(snapshot)
         assertEquals("SYSTEM_DEFAULT", settings.contentLanguage)
         assertEquals("null", settings.visitorData)
+    }
+
+    @Test
+    fun restoringBackupsKeepsTheUpdateInstallerOfThisDevice() {
+        val settings = Settings(MapSettings())
+        val original = settings.exportBackupSettings()
+        settings.updateInstallMethod = "SHIZUKU"
+        assertEquals(original, settings.exportBackupSettings())
+
+        settings.importBackupSettings(
+            PortableSettings(
+                entries =
+                    listOf(
+                        PortableSetting(UpdateInstallMethodKey, SettingType.STRING, "ROOT"),
+                        PortableSetting(AutoInstallUpdatesKey, SettingType.BOOLEAN, "true"),
+                    ),
+            ),
+        )
+        assertEquals("SHIZUKU", settings.updateInstallMethod)
+        assertFalse(settings.autoInstallUpdates)
     }
 
     @Test
@@ -170,12 +233,26 @@ class LegacySettingsMigrationTest {
                 LyricsProvider.PAXSENIX,
                 LyricsProvider.LRCRED,
                 LyricsProvider.LIMUSIC,
+                LyricsProvider.YOUTUBESUBTITLE,
+                LyricsProvider.YOUTUBE,
+                LyricsProvider.SIMPMUSIC,
             )
         val order = LyricsProvider.parseUserOrderFromStoredCsv(settings.lyricsProviderOrder)
         assertEquals(expected, order)
         assertEquals(
             setOf(LyricsProvider.LRCLIB, LyricsProvider.KUGOU),
             LyricsProvider.parseEnabledFromStoredCsv(settings.lyricsEnabledProviders),
+        )
+        // Stored lists predate the YouTube and SimpMusic switches and must not turn those sources off.
+        assertEquals(
+            listOf(
+                LyricsProvider.KUGOU,
+                LyricsProvider.LRCLIB,
+                LyricsProvider.YOUTUBESUBTITLE,
+                LyricsProvider.YOUTUBE,
+                LyricsProvider.SIMPMUSIC,
+            ),
+            settings.lyricsFetchProviders,
         )
         assertFalse(backing.hasKey("enableLyricsPlus"))
         settings.lyricsProviderOrder = order.joinToString(",") { it.name }
@@ -804,8 +881,22 @@ class LegacySettingsMigrationTest {
     @Test
     fun appearanceCustomizationsRoundTripAndResetCleanly() {
         val settings = Settings(StrictTypedSettings(MapSettings()))
+        settings.uiEnhancements = false
+        settings.signatureTheme = SignatureTheme.KANAGAWA_WAVE
         settings.themeContrastLevel = ThemeContrastLevel.HIGH
-        settings.cornerStyle = CornerStyle.SHARP
+        settings.cornerStyle = CornerStyle.CUSTOM
+        settings.customCornerRadiusDp = 14f
+        settings.typographyScale = TypographyScale.EDITORIAL
+        settings.boldHeadings = true
+        settings.floatingBarStyle = FloatingBarStyle.FROSTED_GLASS
+        settings.showHomeHeroHeader = false
+        settings.homeHeroStyle = HomeHeroStyle.COMPACT_STRIP
+        settings.expressiveMiniPlayerTone = ExpressiveMiniPlayerTone.SURFACE_GLASS
+        settings.playerAmbientGlow = false
+        settings.playerAmbientGlowIntensity = 72f
+        settings.playerVinylArtwork = true
+        settings.playerVisualizerBadge = false
+        settings.playerGlassControlDock = false
         settings.surfaceCardStyle = SurfaceCardStyle.OUTLINED
         settings.iconStyle = IconStyle.ROUNDED
         settings.navLabelVisibility = NavLabelVisibility.SELECTED_ONLY
@@ -818,8 +909,22 @@ class LegacySettingsMigrationTest {
         val restored = Settings(StrictTypedSettings(MapSettings()))
         restored.importBackupSettings(exported)
 
+        assertFalse(restored.uiEnhancements)
+        assertEquals(SignatureTheme.KANAGAWA_WAVE, restored.signatureTheme)
         assertEquals(ThemeContrastLevel.HIGH, restored.themeContrastLevel)
-        assertEquals(CornerStyle.SHARP, restored.cornerStyle)
+        assertEquals(CornerStyle.CUSTOM, restored.cornerStyle)
+        assertEquals(14f, restored.customCornerRadiusDp)
+        assertEquals(TypographyScale.EDITORIAL, restored.typographyScale)
+        assertTrue(restored.boldHeadings)
+        assertEquals(FloatingBarStyle.FROSTED_GLASS, restored.floatingBarStyle)
+        assertFalse(restored.showHomeHeroHeader)
+        assertEquals(HomeHeroStyle.COMPACT_STRIP, restored.homeHeroStyle)
+        assertEquals(ExpressiveMiniPlayerTone.SURFACE_GLASS, restored.expressiveMiniPlayerTone)
+        assertFalse(restored.playerAmbientGlow)
+        assertEquals(72f, restored.playerAmbientGlowIntensity)
+        assertTrue(restored.playerVinylArtwork)
+        assertFalse(restored.playerVisualizerBadge)
+        assertFalse(restored.playerGlassControlDock)
         assertEquals(SurfaceCardStyle.OUTLINED, restored.surfaceCardStyle)
         assertEquals(IconStyle.ROUNDED, restored.iconStyle)
         assertEquals(NavLabelVisibility.SELECTED_ONLY, restored.navLabelVisibility)
@@ -829,8 +934,22 @@ class LegacySettingsMigrationTest {
         assertFalse(restored.spinningNowPlayingArtwork)
 
         restored.resetAppearanceSettings()
+        assertTrue(restored.uiEnhancements)
+        assertEquals(SignatureTheme.DYNAMIC, restored.signatureTheme)
         assertEquals(ThemeContrastLevel.SYSTEM, restored.themeContrastLevel)
         assertEquals(CornerStyle.EXPRESSIVE, restored.cornerStyle)
+        assertEquals(20f, restored.customCornerRadiusDp)
+        assertEquals(TypographyScale.STANDARD, restored.typographyScale)
+        assertFalse(restored.boldHeadings)
+        assertEquals(FloatingBarStyle.TONAL, restored.floatingBarStyle)
+        assertTrue(restored.showHomeHeroHeader)
+        assertEquals(HomeHeroStyle.EXPRESSIVE_BANNER, restored.homeHeroStyle)
+        assertEquals(ExpressiveMiniPlayerTone.PRIMARY_CONTAINER, restored.expressiveMiniPlayerTone)
+        assertTrue(restored.playerAmbientGlow)
+        assertEquals(46f, restored.playerAmbientGlowIntensity)
+        assertFalse(restored.playerVinylArtwork)
+        assertTrue(restored.playerVisualizerBadge)
+        assertTrue(restored.playerGlassControlDock)
         assertEquals(SurfaceCardStyle.EXPRESSIVE, restored.surfaceCardStyle)
         assertEquals(IconStyle.EXPRESSIVE, restored.iconStyle)
         assertEquals(NavLabelVisibility.ALWAYS, restored.navLabelVisibility)

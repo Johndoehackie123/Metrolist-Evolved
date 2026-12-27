@@ -6,6 +6,7 @@
 package com.metrolist.shared.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -15,6 +16,8 @@ import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.settings.CornerStyle
 import com.metrolist.shared.settings.Settings
 
+// Morph-safe so the expressive components that morph between theme shapes cannot reach negative corners.
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val MetrolistShapes =
     Shapes(
         extraSmall = RoundedCornerShape(16.dp),
@@ -22,13 +25,39 @@ val MetrolistShapes =
         medium = RoundedCornerShape(24.dp),
         large = RoundedCornerShape(28.dp),
         extraLarge = RoundedCornerShape(32.dp),
+    ).run {
+        copy(
+            extraSmall = extraSmall.morphSafe(),
+            small = small.morphSafe(),
+            medium = medium.morphSafe(),
+            large = large.morphSafe(),
+            extraLarge = extraLarge.morphSafe(),
+            largeIncreased = largeIncreased.morphSafe(),
+            extraLargeIncreased = extraLargeIncreased.morphSafe(),
+            extraExtraLarge = extraExtraLarge.morphSafe(),
+        )
+    }
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun Shapes.allMorphSafe(): Shapes =
+    copy(
+        extraSmall = extraSmall.morphSafe(),
+        small = small.morphSafe(),
+        medium = medium.morphSafe(),
+        large = large.morphSafe(),
+        extraLarge = extraLarge.morphSafe(),
+        largeIncreased = largeIncreased.morphSafe(),
+        extraLargeIncreased = extraLargeIncreased.morphSafe(),
+        extraExtraLarge = extraExtraLarge.morphSafe(),
     )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun rememberMetrolistShapes(): Shapes {
     val cornerStyle = Settings.shared.cornerStyle
+    val customRadius = Settings.shared.customCornerRadiusDp.coerceIn(0f, 36f)
     val enhanced = Settings.shared.uiEnhancements
-    return remember(cornerStyle, enhanced) {
+    return remember(cornerStyle, customRadius, enhanced) {
         if (!enhanced) {
             Shapes(
                 extraSmall = RoundedCornerShape(8.dp),
@@ -36,7 +65,7 @@ fun rememberMetrolistShapes(): Shapes {
                 medium = RoundedCornerShape(16.dp),
                 large = RoundedCornerShape(20.dp),
                 extraLarge = RoundedCornerShape(24.dp),
-            )
+            ).allMorphSafe()
         } else {
             when (cornerStyle) {
                 CornerStyle.EXPRESSIVE -> {
@@ -50,7 +79,7 @@ fun rememberMetrolistShapes(): Shapes {
                         medium = RoundedCornerShape(16.dp),
                         large = RoundedCornerShape(20.dp),
                         extraLarge = RoundedCornerShape(28.dp),
-                    )
+                    ).allMorphSafe()
                 }
 
                 CornerStyle.SHARP -> {
@@ -60,7 +89,7 @@ fun rememberMetrolistShapes(): Shapes {
                         medium = RoundedCornerShape(8.dp),
                         large = RoundedCornerShape(10.dp),
                         extraLarge = RoundedCornerShape(12.dp),
-                    )
+                    ).allMorphSafe()
                 }
 
                 CornerStyle.PILL -> {
@@ -70,7 +99,28 @@ fun rememberMetrolistShapes(): Shapes {
                         medium = RoundedCornerShape(32.dp),
                         large = RoundedCornerShape(38.dp),
                         extraLarge = RoundedCornerShape(44.dp),
-                    )
+                    ).allMorphSafe()
+                }
+
+                CornerStyle.SQUIRCLE -> {
+                    Shapes(
+                        extraSmall = RoundedCornerShape(12.dp),
+                        small = RoundedCornerShape(16.dp),
+                        medium = RoundedCornerShape(22.dp),
+                        large = RoundedCornerShape(26.dp),
+                        extraLarge = RoundedCornerShape(32.dp),
+                    ).allMorphSafe()
+                }
+
+                CornerStyle.CUSTOM -> {
+                    val base = customRadius.dp
+                    Shapes(
+                        extraSmall = RoundedCornerShape((base * 0.55f).coerceAtLeast(0.dp)),
+                        small = RoundedCornerShape((base * 0.78f).coerceAtLeast(0.dp)),
+                        medium = RoundedCornerShape(base),
+                        large = RoundedCornerShape(base * 1.22f),
+                        extraLarge = RoundedCornerShape(base * 1.45f),
+                    ).allMorphSafe()
                 }
             }
         }
@@ -90,6 +140,11 @@ fun cornerScaledDp(
         CornerStyle.ROUNDED -> rounded
         CornerStyle.SHARP -> sharp
         CornerStyle.PILL -> pill
+        CornerStyle.SQUIRCLE -> expressive * 0.88f
+        CornerStyle.CUSTOM -> {
+            val scale = (Settings.shared.customCornerRadiusDp.coerceIn(0f, 36f) / 20f)
+            (expressive * scale).coerceAtLeast(0.dp)
+        }
     }
 }
 
@@ -110,13 +165,8 @@ object ComponentShapes {
     val SearchItemCornerRadius get() = cornerScaledDp(6.dp, 8.dp, rounded = 8.dp, sharp = 4.dp, pill = 14.dp)
 }
 
-fun <T> uiEnhanced(
-    legacy: T,
-    enhanced: T,
-): T = if (Settings.shared.uiEnhancements) enhanced else legacy
-
 fun gridCellCornerRadius(): Dp = cornerScaledDp(ThumbnailCornerRadius, 14.dp, rounded = 10.dp, sharp = 4.dp, pill = 22.dp)
 
 fun gridCellShape(): RoundedCornerShape = RoundedCornerShape(gridCellCornerRadius())
 
-fun gridCellInset(): Dp = uiEnhanced(1.dp, 4.dp)
+fun gridCellInset(): Dp = if (Settings.shared.uiEnhancements) 4.dp else 1.dp

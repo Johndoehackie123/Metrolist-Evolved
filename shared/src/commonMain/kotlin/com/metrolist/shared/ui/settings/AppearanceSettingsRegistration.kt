@@ -12,11 +12,9 @@
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.AndroidRefreshRateMode
 import com.metrolist.shared.settings.AnimatedCoverResolution
@@ -25,7 +23,10 @@ import com.metrolist.shared.settings.ArtistArtworkStyle
 import com.metrolist.shared.settings.CornerStyle
 import com.metrolist.shared.settings.CurrentSongHighlightStyle
 import com.metrolist.shared.settings.DensityScale
+import com.metrolist.shared.settings.ExpressiveMiniPlayerTone
+import com.metrolist.shared.settings.FloatingBarStyle
 import com.metrolist.shared.settings.GridItemSize
+import com.metrolist.shared.settings.HomeHeroStyle
 import com.metrolist.shared.settings.IconStyle
 import com.metrolist.shared.settings.LibraryGridColumnsRange
 import com.metrolist.shared.settings.MiniPlayerType
@@ -42,6 +43,7 @@ import com.metrolist.shared.settings.SurfaceCardStyle
 import com.metrolist.shared.settings.ThemeContrastLevel
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.ThemePaletteStyle
+import com.metrolist.shared.settings.TypographyScale
 import com.metrolist.shared.settings.desktopDefaultOpenTab
 import com.metrolist.shared.settings.desktopDefaultOpenTabs
 import com.metrolist.shared.settings.isDesktopMac
@@ -102,9 +104,31 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
     val cornerChoices =
         listOf(
             SettingsChoice(CornerStyle.EXPRESSIVE.name, stringResource(Res.string.corner_style_expressive)),
+            SettingsChoice(CornerStyle.SQUIRCLE.name, stringResource(Res.string.corner_style_squircle)),
             SettingsChoice(CornerStyle.ROUNDED.name, stringResource(Res.string.corner_style_rounded)),
             SettingsChoice(CornerStyle.SHARP.name, stringResource(Res.string.corner_style_sharp)),
             SettingsChoice(CornerStyle.PILL.name, stringResource(Res.string.corner_style_pill)),
+            SettingsChoice(CornerStyle.CUSTOM.name, stringResource(Res.string.corner_style_custom)),
+        )
+    val typographyScaleChoices =
+        listOf(
+            SettingsChoice(TypographyScale.COMPACT.name, stringResource(Res.string.typography_scale_compact)),
+            SettingsChoice(TypographyScale.STANDARD.name, stringResource(Res.string.typography_scale_standard)),
+            SettingsChoice(TypographyScale.COMFORTABLE.name, stringResource(Res.string.typography_scale_comfortable)),
+            SettingsChoice(TypographyScale.EDITORIAL.name, stringResource(Res.string.typography_scale_editorial)),
+        )
+    val homeHeroStyleChoices =
+        listOf(
+            SettingsChoice(HomeHeroStyle.EXPRESSIVE_BANNER.name, stringResource(Res.string.home_hero_style_banner)),
+            SettingsChoice(HomeHeroStyle.COMPACT_STRIP.name, stringResource(Res.string.home_hero_style_compact)),
+            SettingsChoice(HomeHeroStyle.MINIMAL_GREETING.name, stringResource(Res.string.home_hero_style_minimal)),
+        )
+    val floatingBarStyleChoices =
+        listOf(
+            SettingsChoice(FloatingBarStyle.TONAL.name, stringResource(Res.string.floating_bar_style_tonal)),
+            SettingsChoice(FloatingBarStyle.FROSTED_GLASS.name, stringResource(Res.string.floating_bar_style_glass)),
+            SettingsChoice(FloatingBarStyle.ACCENT_OUTLINE.name, stringResource(Res.string.floating_bar_style_accent_outline)),
+            SettingsChoice(FloatingBarStyle.MINIMAL_FLAT.name, stringResource(Res.string.floating_bar_style_minimal_flat)),
         )
     val cardStyleChoices =
         listOf(
@@ -297,6 +321,20 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     description = stringResource(Res.string.settings_fonts_overview),
                 )
             }
+            choice(
+                id = "typographyScale",
+                title = stringResource(Res.string.typography_scale),
+                description = stringResource(Res.string.typography_scale_description),
+                valueLabel = typographyScaleChoices.first { it.id == settings.typographyScale.name }.label,
+                choices = typographyScaleChoices,
+                selectedChoiceId = settings.typographyScale.name,
+            ) { settings.typographyScale = TypographyScale.valueOf(it) }
+            switch(
+                id = "boldHeadings",
+                title = stringResource(Res.string.bold_headings),
+                description = stringResource(Res.string.bold_headings_description),
+                checked = settings.boldHeadings,
+            ) { settings.boldHeadings = it }
         }
         group("shapesAndCards", stringResource(Res.string.appearance_shapes_and_cards)) {
             choice(
@@ -308,6 +346,18 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 selectedChoiceId = settings.cornerStyle.name,
                 enabled = settings.uiEnhancements,
             ) { settings.cornerStyle = CornerStyle.valueOf(it) }
+            if (settings.cornerStyle == CornerStyle.CUSTOM && settings.uiEnhancements) {
+                inlineSlider(
+                    id = "customCornerRadius",
+                    title = stringResource(Res.string.custom_corner_radius),
+                    description = stringResource(Res.string.custom_corner_radius_description),
+                    valueLabel = "${settings.customCornerRadiusDp.roundToInt()} dp",
+                    value = settings.customCornerRadiusDp.coerceIn(0f, 36f),
+                    defaultValue = settings.defaultValue(settings::customCornerRadiusDp),
+                    range = 0f..36f,
+                    steps = 35,
+                ) { settings.customCornerRadiusDp = it.roundToInt().toFloat() }
+            }
             choice(
                 id = "surfaceCardStyle",
                 title = stringResource(Res.string.surface_card_style),
@@ -347,6 +397,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 checked = settings.showHomeHeroHeader,
                 enabled = settings.uiEnhancements,
             ) { settings.showHomeHeroHeader = it }
+            if (settings.showHomeHeroHeader && settings.uiEnhancements) {
+                choice(
+                    id = "homeHeroStyle",
+                    title = stringResource(Res.string.home_hero_style),
+                    description = stringResource(Res.string.home_hero_style_description),
+                    valueLabel = homeHeroStyleChoices.first { it.id == settings.homeHeroStyle.name }.label,
+                    choices = homeHeroStyleChoices,
+                    selectedChoiceId = settings.homeHeroStyle.name,
+                ) { settings.homeHeroStyle = HomeHeroStyle.valueOf(it) }
+            }
             switch(
                 id = "multilineSongTitles",
                 title = stringResource(Res.string.multiline_song_titles),
@@ -494,6 +554,15 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     checked = settings.forceBottomNavBar,
                     description = stringResource(Res.string.settings_bottom_navigation_summary),
                 ) { settings.forceBottomNavBar = it }
+                host.onEditSidebar?.let { onEditSidebar ->
+                    action(
+                        id = "editSidebar",
+                        title = stringResource(Res.string.edit_sidebar),
+                        description = stringResource(Res.string.edit_sidebar_summary),
+                        enabled = host.editSidebarEnabled,
+                        onClick = onEditSidebar,
+                    )
+                }
             }
         }
         if (host.platform == SettingsPlatform.DESKTOP) {
@@ -725,6 +794,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         checked = settings.floatingTopBar,
                     ) { settings.floatingTopBar = it }
                 }
+                if (settings.floatingNavBar || (host.platform == SettingsPlatform.ANDROID && settings.floatingTopBar)) {
+                    choice(
+                        id = "floatingBarStyle",
+                        title = stringResource(Res.string.floating_bar_style),
+                        description = stringResource(Res.string.floating_bar_style_description),
+                        valueLabel = floatingBarStyleChoices.first { it.id == settings.floatingBarStyle.name }.label,
+                        choices = floatingBarStyleChoices,
+                        selectedChoiceId = settings.floatingBarStyle.name,
+                    ) { settings.floatingBarStyle = FloatingBarStyle.valueOf(it) }
+                }
                 if (host.platform == SettingsPlatform.ANDROID) {
                     switch(
                         id = "forceBottomNavBar",
@@ -900,6 +979,13 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             tone = SettingsTone.ROSE,
         ) {
             group("layout", stringResource(Res.string.layout)) {
+                if (host.platform != SettingsPlatform.DESKTOP) {
+                    switch(
+                        id = "showPlayerCollapseButton",
+                        title = stringResource(Res.string.show_player_collapse_button),
+                        checked = settings.showPlayerCollapseButton,
+                    ) { settings.showPlayerCollapseButton = it }
+                }
                 switch(
                     id = "showPlayerCastButton",
                     title = stringResource(Res.string.show_player_cast_button),
@@ -1005,6 +1091,18 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     checked = settings.playerAmbientGlow,
                     enabled = settings.uiEnhancements,
                 ) { settings.playerAmbientGlow = it }
+                if (settings.playerAmbientGlow && settings.uiEnhancements) {
+                    inlineSlider(
+                        id = "playerAmbientGlowIntensity",
+                        title = stringResource(Res.string.player_ambient_glow_intensity),
+                        description = stringResource(Res.string.player_ambient_glow_intensity_description),
+                        valueLabel = "${settings.playerAmbientGlowIntensity.roundToInt()}${stringResource(Res.string.percent_symbol)}",
+                        value = settings.playerAmbientGlowIntensity.coerceIn(10f, 90f),
+                        defaultValue = settings.defaultValue(settings::playerAmbientGlowIntensity),
+                        range = 10f..90f,
+                        steps = 15,
+                    ) { settings.playerAmbientGlowIntensity = it.roundToInt().toFloat() }
+                }
                 switch(
                     id = "playerVinylArtwork",
                     title = stringResource(Res.string.player_vinyl_artwork),
@@ -1198,6 +1296,25 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 SettingsChoice(MiniPlayerType.MODERN.name, stringResource(Res.string.player_type_modern)),
                 SettingsChoice(MiniPlayerType.VINTAGE.name, stringResource(Res.string.player_type_vintage)),
             )
+        val expressiveToneChoices =
+            listOf(
+                SettingsChoice(
+                    ExpressiveMiniPlayerTone.PRIMARY_CONTAINER.name,
+                    stringResource(Res.string.mini_player_tone_primary),
+                ),
+                SettingsChoice(
+                    ExpressiveMiniPlayerTone.SECONDARY_CONTAINER.name,
+                    stringResource(Res.string.mini_player_tone_secondary),
+                ),
+                SettingsChoice(
+                    ExpressiveMiniPlayerTone.SURFACE_GLASS.name,
+                    stringResource(Res.string.mini_player_tone_glass),
+                ),
+                SettingsChoice(
+                    ExpressiveMiniPlayerTone.PURE_SURFACE.name,
+                    stringResource(Res.string.mini_player_tone_surface),
+                ),
+            )
         val miniPlayerBackgroundChoices =
             listOf(
                 SettingsChoice("DEFAULT", stringResource(Res.string.themed)),
@@ -1223,7 +1340,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     choices = miniPlayerTypeChoices,
                     selectedChoiceId = settings.miniPlayerType.name,
                 ) { settings.miniPlayerType = MiniPlayerType.valueOf(it) }
-                if (settings.miniPlayerType != MiniPlayerType.EXPRESSIVE) {
+                if (settings.miniPlayerType == MiniPlayerType.EXPRESSIVE) {
+                    choice(
+                        id = "expressiveMiniPlayerTone",
+                        title = stringResource(Res.string.mini_player_tone_title),
+                        description = stringResource(Res.string.mini_player_tone_description),
+                        valueLabel = expressiveToneChoices.first { it.id == settings.expressiveMiniPlayerTone.name }.label,
+                        choices = expressiveToneChoices,
+                        selectedChoiceId = settings.expressiveMiniPlayerTone.name,
+                    ) { settings.expressiveMiniPlayerTone = ExpressiveMiniPlayerTone.valueOf(it) }
+                } else {
                     choice(
                         id = "miniPlayerBackground",
                         title = stringResource(Res.string.player_background_style),

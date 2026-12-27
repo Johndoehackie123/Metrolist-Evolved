@@ -14,11 +14,13 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import coil3.BitmapImage
@@ -33,6 +35,7 @@ import com.materialkolor.material3.dynamicColorScheme
 import com.materialkolor.score.Score
 import com.metrolist.shared.settings.MotionStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SignatureTheme
 import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 import com.metrolist.shared.ui.settings.IosAppearanceProvider
@@ -43,7 +46,8 @@ import kotlinx.coroutines.withContext
 
 val DefaultThemeColor = Color(0xFF5B63F6)
 
-val LocalPlayerDarkThemeColorScheme = staticCompositionLocalOf<ColorScheme?> { null }
+/** Not static: only the player reads it, and a static local would recompose the whole app on each track change. */
+val LocalPlayerDarkThemeColorScheme = compositionLocalOf<ColorScheme?> { null }
 
 // Official material-color-utilities Score fallback (Google Blue), used when the artwork has no usable colour.
 val ArtworkFallbackSeedColor = Color(0xFF4285F4)
@@ -109,7 +113,9 @@ fun MetrolistTheme(
     content: @Composable () -> Unit,
 ) {
     val baseColorScheme = colorScheme ?: rememberDynamicColorScheme(seedColor, darkTheme, seedFromArtwork)
-    val darkPlayerColorScheme = playerDarkColorScheme ?: rememberDynamicColorScheme(seedColor, true, seedFromArtwork)
+    val darkPlayerColorScheme =
+        playerDarkColorScheme
+            ?: if (darkTheme && colorScheme == null) baseColorScheme else rememberDynamicColorScheme(seedColor, true, seedFromArtwork)
 
     val colorScheme =
         remember(baseColorScheme, pureBlack, darkTheme) {
@@ -136,18 +142,31 @@ fun MetrolistTheme(
     }
 }
 
+/** Generates the first scheme, and any light or dark switch, at once. New seeds run off the main thread, where a scheme can take over 100 ms. */
 @Composable
 fun rememberDynamicColorScheme(
     seedColor: Color,
     isDark: Boolean,
     seedFromArtwork: Boolean = false,
+    contrastLevel: Float = 0f,
 ): ColorScheme {
     val signatureTheme = Settings.shared.signatureTheme
     val paletteStyle = Settings.shared.themePaletteStyle
-    val contrastLevel = Settings.shared.themeContrastLevel.contrastOverride ?: 0.0
-    return remember(seedColor, isDark, signatureTheme, paletteStyle, contrastLevel, seedFromArtwork) {
-        signatureColorScheme(signatureTheme, isDark, contrastLevel)
-            ?: themeColorScheme(seedColor, isDark, paletteStyle, contrastLevel, seedFromArtwork = seedFromArtwork)
+    val effectiveContrast = Settings.shared.themeContrastLevel.contrastOverride ?: contrastLevel.toDouble()
+    if (signatureTheme != SignatureTheme.DYNAMIC) {
+        return remember(signatureTheme, isDark, effectiveContrast, seedColor, paletteStyle, seedFromArtwork) {
+            signatureColorScheme(signatureTheme, isDark, effectiveContrast)
+                ?: themeColorScheme(seedColor, isDark, paletteStyle, effectiveContrast, seedFromArtwork = seedFromArtwork)
+        }
+    }
+    return key(isDark, effectiveContrast) {
+        val source = Triple(seedColor, paletteStyle, seedFromArtwork)
+        val generate = { themeColorScheme(seedColor, isDark, paletteStyle, effectiveContrast, seedFromArtwork) }
+        val initial = remember { source to generate() }
+        val scheme by produceState(initial.second, source) {
+            value = if (source == initial.first) initial.second else withContext(Dispatchers.Default) { generate() }
+        }
+        scheme
     }
 }
 
@@ -255,8 +274,6 @@ fun ColorScheme.pureBlack() =
 
 expect class ThemeColorExtractor() {
     fun extractSeedColor(image: Any): Color
-
-    fun isArtworkBright(image: Any): Boolean
 }
 
 fun Color.toHsv(): FloatArray {
@@ -311,19 +328,6 @@ fun selectArtworkSeedColor(
     val colors = LinkedHashMap<Int, Int>(unique * 2)
     for (i in 0 until unique) colors[keys[i]] = counts[i]
     return Color(Score.score(colors, fallbackColorArgb = ArtworkFallbackSeedColor.toArgb()).first())
-}
-
-internal fun isArtworkBright(argbPixels: List<Int>): Boolean {
-    if (argbPixels.isEmpty()) return false
-    val opaque = argbPixels.filter { it ushr 24 and 0xFF >= 128 }
-    if (opaque.isEmpty()) return false
-    return opaque
-        .map { pixel ->
-            val red = pixel ushr 16 and 0xFF
-            val green = pixel ushr 8 and 0xFF
-            val blue = pixel and 0xFF
-            (red * 299 + green * 587 + blue * 114) / 1_000
-        }.average() >= 160.0
 }
 
 fun getGradientColors(accentColor: Color): List<Color> {

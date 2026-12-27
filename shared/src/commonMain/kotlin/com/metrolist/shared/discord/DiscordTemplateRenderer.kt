@@ -13,6 +13,7 @@ object DiscordTemplateRenderer {
         artistId: String = "",
         albumId: String = "",
         unknownAlbum: String = "",
+        playlist: String? = null,
         lyric: String = "",
         nextLyric: String = "",
     ): String {
@@ -25,6 +26,9 @@ object DiscordTemplateRenderer {
                 else -> songUrl
             }
         return template
+            // First, so that a song title spelling out the token cannot reveal the playlist.
+            .replace("{playlist.name}", playlist.orEmpty())
+            .replace("{playlist_name}", playlist.orEmpty())
             .replace("{song.name}", title)
             .replace("{song_name}", title)
             .replace("{song.title}", title)
@@ -58,6 +62,8 @@ object DiscordTemplateRenderer {
             "{artist_name}",
             "{album.name}",
             "{album_name}",
+            "{playlist.name}",
+            "{playlist_name}",
             "{lyric}",
             "{next_lyric}",
             "{video_id}",

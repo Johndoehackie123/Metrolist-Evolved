@@ -36,19 +36,61 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.settings.FloatingBarStyle
+import com.metrolist.shared.settings.Settings
 
 private val FloatingBarElementSize = 48.dp
 private val FloatingBarElementShadow = 6.dp
 
+@Composable
+private fun floatingCapsuleContainerColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return when (Settings.shared.floatingBarStyle) {
+        FloatingBarStyle.FROSTED_GLASS -> {
+            scheme.surfaceContainerHigh.copy(alpha = 0.84f)
+        }
+
+        FloatingBarStyle.MINIMAL_FLAT -> {
+            scheme.surfaceContainer
+        }
+
+        FloatingBarStyle.TONAL,
+        FloatingBarStyle.ACCENT_OUTLINE,
+        -> {
+            scheme.surfaceContainerHigh
+        }
+    }
+}
+
+@Composable
+private fun floatingCapsuleBorderColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return when (Settings.shared.floatingBarStyle) {
+        FloatingBarStyle.FROSTED_GLASS -> scheme.primary.copy(alpha = 0.32f)
+        FloatingBarStyle.ACCENT_OUTLINE -> scheme.primary.copy(alpha = 0.55f)
+        FloatingBarStyle.MINIMAL_FLAT -> scheme.outlineVariant.copy(alpha = 0.45f)
+        FloatingBarStyle.TONAL -> scheme.outlineVariant.copy(alpha = 0.35f)
+    }
+}
+
+private fun floatingCapsuleShadow(): Dp {
+    val style = Settings.shared.floatingBarStyle
+    return if (style == FloatingBarStyle.MINIMAL_FLAT) 0.dp else FloatingBarElementShadow
+}
+
 /** Modifier that makes any 48dp action (such as the account button) look like a floating circle. */
 @Composable
-fun Modifier.floatingBarCircle(): Modifier =
-    this
+fun Modifier.floatingBarCircle(): Modifier {
+    val borderWidth = if (Settings.shared.floatingBarStyle == FloatingBarStyle.ACCENT_OUTLINE) 1.5.dp else 1.dp
+    return this
         .size(FloatingBarElementSize)
-        .shadow(FloatingBarElementShadow, CircleShape)
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
-        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), CircleShape)
+        .shadow(floatingCapsuleShadow(), CircleShape)
+        .background(floatingCapsuleContainerColor(), CircleShape)
+        .border(borderWidth, floatingCapsuleBorderColor(), CircleShape)
+}
 
 /**
  * Icon button used by the top bar. Renders as a plain [IconButton] in the classic top bar,
@@ -62,17 +104,18 @@ fun TopBarIconButton(
     content: @Composable () -> Unit,
 ) {
     if (floating) {
+        val borderWidth = if (Settings.shared.floatingBarStyle == FloatingBarStyle.ACCENT_OUTLINE) 1.5.dp else 1.dp
         FilledTonalIconButton(
             onClick = onClick,
             modifier =
                 modifier
                     .size(FloatingBarElementSize)
-                    .shadow(FloatingBarElementShadow, CircleShape)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), CircleShape),
+                    .shadow(floatingCapsuleShadow(), CircleShape)
+                    .border(borderWidth, floatingCapsuleBorderColor(), CircleShape),
             shape = CircleShape,
             colors =
                 IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    containerColor = floatingCapsuleContainerColor(),
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
             content = content,
@@ -98,6 +141,7 @@ fun FloatingTopAppBar(
     subtitle: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit,
 ) {
+    val borderWidth = if (Settings.shared.floatingBarStyle == FloatingBarStyle.ACCENT_OUTLINE) 1.5.dp else 1.dp
     Row(
         modifier =
             modifier
@@ -110,10 +154,10 @@ fun FloatingTopAppBar(
         Surface(
             modifier = Modifier.weight(1f).height(FloatingBarElementSize),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = floatingCapsuleContainerColor(),
             contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            shadowElevation = FloatingBarElementShadow,
+            border = BorderStroke(borderWidth, floatingCapsuleBorderColor()),
+            shadowElevation = floatingCapsuleShadow(),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 20.dp),

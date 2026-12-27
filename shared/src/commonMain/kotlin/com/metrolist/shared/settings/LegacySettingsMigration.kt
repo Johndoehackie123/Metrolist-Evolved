@@ -7,7 +7,11 @@ import com.metrolist.shared.constants.AnimatedCoverCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
+import com.metrolist.shared.constants.ArtistFilter
+import com.metrolist.shared.constants.ArtistFilterKey
+import com.metrolist.shared.constants.BoldHeadingsKey
 import com.metrolist.shared.constants.CanvasCacheSizeKey
+import com.metrolist.shared.constants.CustomCornerRadiusDpKey
 import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.DiscordLyricPrefixKey
 import com.metrolist.shared.constants.DiscordLyricSourceKey
@@ -17,8 +21,12 @@ import com.metrolist.shared.constants.DiscordShowNextLyricLineKey
 import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
 import com.metrolist.shared.constants.DownloadedCollectionSortKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
+import com.metrolist.shared.constants.ExpressiveMiniPlayerToneKey
+import com.metrolist.shared.constants.FloatingBarStyleKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
+import com.metrolist.shared.constants.HomeHeroStyleKey
 import com.metrolist.shared.constants.LoudnessLevelKey
+import com.metrolist.shared.constants.PlayerAmbientGlowIntensityKey
 import com.metrolist.shared.constants.PlayerAmbientGlowKey
 import com.metrolist.shared.constants.PlayerGlassControlDockKey
 import com.metrolist.shared.constants.PlayerVinylArtworkKey
@@ -26,6 +34,7 @@ import com.metrolist.shared.constants.PlayerVisualizerBadgeKey
 import com.metrolist.shared.constants.ResumeOnOpenModeKey
 import com.metrolist.shared.constants.ShowHomeHeroHeaderKey
 import com.metrolist.shared.constants.SignatureThemeKey
+import com.metrolist.shared.constants.TypographyScaleKey
 import com.metrolist.shared.constants.YouTubeCanvasQualityKey
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistSongSort
@@ -178,6 +187,10 @@ private val enumTypes =
         SignatureThemeKey to SignatureTheme.entries.map { it.name },
         "surfaceCardStyle" to SurfaceCardStyle.entries.map { it.name },
         "cornerStyle" to CornerStyle.entries.map { it.name },
+        TypographyScaleKey to TypographyScale.entries.map { it.name },
+        FloatingBarStyleKey to FloatingBarStyle.entries.map { it.name },
+        HomeHeroStyleKey to HomeHeroStyle.entries.map { it.name },
+        ExpressiveMiniPlayerToneKey to ExpressiveMiniPlayerTone.entries.map { it.name },
         "artistArtworkStyle" to ArtistArtworkStyle.entries.map { it.name },
         "currentSongHighlightStyle" to CurrentSongHighlightStyle.entries.map { it.name },
         "iconStyle" to IconStyle.entries.map { it.name },
@@ -189,6 +202,7 @@ private val enumTypes =
         "libraryFilter" to LibraryFilterType.entries.map { it.name },
         "libraryContentSort" to LibraryContentSort.entries.map { it.name },
         AlbumFilterKey to AlbumFilter.entries.map { it.name },
+        ArtistFilterKey to ArtistFilter.entries.map { it.name },
         "playlistSongSort" to PlaylistSongSort.entries.map { it.name },
         "playlistSongSortDirection" to SortDirection.entries.map { it.name },
         DownloadedCollectionSortKey to CollectionSort.entries.map { it.name },
@@ -224,6 +238,7 @@ private val booleanKeys =
         "floatingNavigationBar",
         "floatingTopBar",
         "spinningNowPlayingArtwork",
+        BoldHeadingsKey,
         ShowHomeHeroHeaderKey,
         PlayerAmbientGlowKey,
         PlayerVinylArtworkKey,
@@ -344,6 +359,8 @@ private val longKeys =
 private val floatKeys =
     setOf(
         DensityScaleKey,
+        CustomCornerRadiusDpKey,
+        PlayerAmbientGlowIntensityKey,
         "sliderTrackThicknessDp",
         "playbackSpeed",
         "volume",

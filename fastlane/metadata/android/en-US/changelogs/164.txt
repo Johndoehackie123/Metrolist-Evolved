@@ -1,0 +1,6 @@
+Metrolist Evolved 14.8.0 syncs the latest upstream Metrolist features & fixes and adds deeper UI customization.
+
+• Latest upstream playback, offline mode, InnerTubeX, library, and Discord RPC improvements
+• 4 new Signature Themes (Everforest, Kanagawa, Monokai, Matcha) & 2 presets (Frosted Glass, Editorial Vinyl)
+• Custom corner radius slider, squircle shapes, typography scale & bold headings
+• Home hero layouts, floating bar finishes, mini-player tones & glow slider

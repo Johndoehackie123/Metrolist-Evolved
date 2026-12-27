@@ -176,5 +176,7 @@
 -dontwarn org.jetbrains.compose.reload.**
 -dontwarn org.jetbrains.compose.hot-reload.**
 -dontnote io.github.vinceglb.filekit.**
+# BeatWeave's own ONNX backend stays unused; Mix runs MixBeatModel instead.
+-dontwarn ai.onnxruntime.**
 
 -keepattributes Exceptions,InnerClasses,Signature,EnclosingMethod,*Annotation*

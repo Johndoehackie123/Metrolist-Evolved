@@ -31,7 +31,6 @@ import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,13 +58,13 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.discord.DiscordActivity
 import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordPresence
+import com.metrolist.shared.discord.DiscordTemplateIds
 import com.metrolist.shared.discord.DiscordTemplateRenderer
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.details
-import com.metrolist.shared.generated.resources.discord_activity_competing
 import com.metrolist.shared.generated.resources.discord_activity_name
 import com.metrolist.shared.generated.resources.discord_activity_playing
 import com.metrolist.shared.generated.resources.discord_activity_watching
@@ -75,6 +74,7 @@ import com.metrolist.shared.generated.resources.discord_button2_label
 import com.metrolist.shared.generated.resources.discord_button2_url
 import com.metrolist.shared.generated.resources.discord_example_album_name
 import com.metrolist.shared.generated.resources.discord_example_artist_name
+import com.metrolist.shared.generated.resources.discord_example_playlist_name
 import com.metrolist.shared.generated.resources.discord_example_song_title
 import com.metrolist.shared.generated.resources.discord_listen_to_metrolist
 import com.metrolist.shared.generated.resources.discord_logout
@@ -92,6 +92,7 @@ import com.metrolist.shared.generated.resources.discord_token_artist_name
 import com.metrolist.shared.generated.resources.discord_token_artist_url
 import com.metrolist.shared.generated.resources.discord_token_lyric
 import com.metrolist.shared.generated.resources.discord_token_next_lyric
+import com.metrolist.shared.generated.resources.discord_token_playlist_name
 import com.metrolist.shared.generated.resources.discord_token_song_name
 import com.metrolist.shared.generated.resources.discord_token_song_url
 import com.metrolist.shared.generated.resources.discord_token_video_id
@@ -107,6 +108,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.MetrolistClock
 import com.metrolist.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
@@ -121,7 +123,6 @@ internal enum class DiscordEditTarget {
 }
 
 private const val ACTIVITY_TYPE_PLAYING = 0
-private const val ACTIVITY_TYPE_LISTENING = 2
 private const val ACTIVITY_TYPE_WATCHING = 3
 private const val ACTIVITY_TYPE_COMPETING = 5
 
@@ -141,6 +142,7 @@ internal fun discordExamplePlayback(): IntegrationPlaybackState {
             ),
         durationMs = durationMs,
         isPlaying = true,
+        playlistName = stringResource(Res.string.discord_example_playlist_name),
     )
 }
 
@@ -155,6 +157,7 @@ internal data class DiscordTemplateContext(
     val albumId: String = "",
     val unknownArtist: String = "",
     val unknownAlbum: String = "",
+    val playlist: String? = null,
     val lyric: String = "",
     val nextLyric: String = "",
 )
@@ -167,6 +170,7 @@ internal fun DiscordTemplateContext(
     nextLyric: String = "",
 ): DiscordTemplateContext {
     val song = playback?.song
+    val ids = DiscordTemplateIds(song)
     return DiscordTemplateContext(
         title = song?.title.orEmpty(),
         artist =
@@ -176,23 +180,31 @@ internal fun DiscordTemplateContext(
                 ?.takeIf { it.isNotBlank() }
                 ?: unknownArtist,
         album = song?.album?.name,
-        songId = song?.id.orEmpty(),
-        artistId =
-            song
-                ?.artists
-                ?.firstOrNull()
-                ?.id
-                .orEmpty(),
-        albumId = song?.album?.id.orEmpty(),
+        songId = ids.songId,
+        artistId = ids.artistId,
+        albumId = ids.albumId,
         unknownArtist = unknownArtist,
         unknownAlbum = unknownAlbum,
+        playlist = playback?.playlistName,
         lyric = lyric.ifEmpty { song?.title.orEmpty() },
         nextLyric = nextLyric,
     )
 }
 
 private fun DiscordTemplateContext.render(template: String): String =
-    DiscordTemplateRenderer.render(template, title, artist, album, songId, artistId, albumId, unknownAlbum, lyric, nextLyric)
+    DiscordTemplateRenderer.render(
+        template = template,
+        title = title,
+        artist = artist,
+        album = album,
+        songId = songId,
+        artistId = artistId,
+        albumId = albumId,
+        unknownAlbum = unknownAlbum,
+        playlist = playlist,
+        lyric = lyric,
+        nextLyric = nextLyric,
+    )
 
 /** Renders a template the way the presence builder resolves it, including its defaults. */
 internal fun DiscordTemplateContext.renderDiscordTemplate(
@@ -266,6 +278,7 @@ private fun nameTokens(): List<String> =
         stringResource(Res.string.discord_token_song_name),
         stringResource(Res.string.discord_token_artist_name),
         stringResource(Res.string.discord_token_album_name),
+        stringResource(Res.string.discord_token_playlist_name),
         stringResource(Res.string.discord_token_lyric),
         stringResource(Res.string.discord_token_next_lyric),
         stringResource(Res.string.discord_token_video_id),
@@ -676,7 +689,7 @@ internal fun DiscordTemplateEditorRow(
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,
-                    indication = ripple(),
+                    indication = ripple(enableFocusIndication = false),
                     onClick = onClick,
                 ).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -754,7 +767,7 @@ internal fun DiscordTemplateEditorDialog(
 
     SettingsDialogSurface(onDismiss) {
         Column(
-            modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier.padding(24.dp).verticalScrollWithDrag(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(fieldTitle, style = MaterialTheme.typography.headlineSmall)

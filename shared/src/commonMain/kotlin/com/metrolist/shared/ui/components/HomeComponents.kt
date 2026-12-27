@@ -30,12 +30,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.see_all
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.artistArtworkShape
@@ -50,7 +54,7 @@ fun GenreCard(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(54.dp),
+        modifier = modifier.heightIn(min = 54.dp),
         shape = shape,
         color = MaterialTheme.colorScheme.secondaryContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
@@ -111,11 +115,15 @@ fun SectionTitle(
                 .heightIn(min = rowHeight)
                 .then(
                     if (onClick != null) {
-                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(
-                            role = Role.Button,
-                            onClickLabel = seeAllLabel ?: stringResource(Res.string.see_all),
-                            onClick = onClick,
-                        )
+                        val focusRingGap = if (LocalIsTv.current) 12.dp else 0.dp
+                        Modifier
+                            .widenBy(focusRingGap)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = seeAllLabel ?: stringResource(Res.string.see_all),
+                                onClick = onClick,
+                            ).padding(horizontal = focusRingGap, vertical = focusRingGap / 3)
                     } else {
                         Modifier
                     },
@@ -193,6 +201,18 @@ fun SectionTitle(
         }
     }
 }
+
+/** Extends past the parent's edges, so the focus ring clears the title while the title stays aligned with its shelf. */
+private fun Modifier.widenBy(gap: Dp): Modifier =
+    if (gap == 0.dp) {
+        this
+    } else {
+        layout { measurable, constraints ->
+            val gapPx = gap.roundToPx()
+            val placeable = measurable.measure(constraints.offset(horizontal = gapPx * 2))
+            layout(placeable.width - gapPx * 2, placeable.height) { placeable.place(-gapPx, 0) }
+        }
+    }
 
 @Composable
 private fun SectionActionButton(

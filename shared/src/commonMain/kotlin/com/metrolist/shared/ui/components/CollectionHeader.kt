@@ -50,9 +50,11 @@ internal fun mediumCollectionArtworkSize(
         contentHeight.coerceAtLeast(0.dp) * 0.4f,
     )
 
-fun collectionCoverShape(): RoundedCornerShape = RoundedCornerShape(cornerScaledDp(8.dp, 28.dp, rounded = 18.dp, sharp = 6.dp, pill = 36.dp))
+fun collectionCoverShape(): RoundedCornerShape =
+    RoundedCornerShape(cornerScaledDp(8.dp, 28.dp, rounded = 18.dp, sharp = 6.dp, pill = 36.dp))
 
-fun collectionInfoCardShape(): RoundedCornerShape = RoundedCornerShape(cornerScaledDp(8.dp, 20.dp, rounded = 14.dp, sharp = 6.dp, pill = 28.dp))
+fun collectionInfoCardShape(): RoundedCornerShape =
+    RoundedCornerShape(cornerScaledDp(8.dp, 20.dp, rounded = 14.dp, sharp = 6.dp, pill = 28.dp))
 
 @Composable
 internal fun CollectionHeader(
@@ -156,15 +158,13 @@ fun CollectionHeaderNavigation(
     selectionControls: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        if (selectionControls != null) {
-            Column(Modifier.fillMaxSize()) {
-                selectionControls()
-                Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-            }
-        } else {
-            Box(Modifier.padding(top = if (onBackClick != null) 64.dp else 0.dp)) { content() }
-            if (onBackClick != null) {
+    val navigationVisible = selectionControls == null && onBackClick != null
+    Column(Modifier.fillMaxSize()) {
+        selectionControls?.invoke()
+        // One call site for the content, so starting a selection keeps its state and the focused song.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.padding(top = if (navigationVisible) 64.dp else 0.dp)) { content() }
+            if (navigationVisible) {
                 if (title != null) {
                     Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.CenterStart) { title() }
                 }

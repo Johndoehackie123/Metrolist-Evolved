@@ -20,6 +20,12 @@ enum class ResumeOnOpenMode {
     ASK,
 }
 
+enum class OfflineMode {
+    OFF,
+    WIFI_ONLY,
+    NO_INTERNET,
+}
+
 enum class KeepScreenOnMode {
     NEVER,
     PLAYER,
@@ -235,6 +241,8 @@ enum class CornerStyle {
     ROUNDED,
     SHARP,
     PILL,
+    SQUIRCLE,
+    CUSTOM,
 }
 
 enum class SurfaceCardStyle {
@@ -264,6 +272,47 @@ enum class SignatureTheme {
     MIDNIGHT_VIOLET,
     CRIMSON_VELVET,
     DESERT_GOLD,
+    EVERFOREST_SAGE,
+    KANAGAWA_WAVE,
+    MONOKAI_SPECTRUM,
+    MATCHA_LATTE,
+}
+
+enum class TypographyScale {
+    COMPACT,
+    STANDARD,
+    COMFORTABLE,
+    EDITORIAL,
+    ;
+
+    val scaleMultiplier: Float
+        get() =
+            when (this) {
+                COMPACT -> 0.92f
+                STANDARD -> 1.0f
+                COMFORTABLE -> 1.07f
+                EDITORIAL -> 1.05f
+            }
+}
+
+enum class HomeHeroStyle {
+    EXPRESSIVE_BANNER,
+    COMPACT_STRIP,
+    MINIMAL_GREETING,
+}
+
+enum class ExpressiveMiniPlayerTone {
+    PRIMARY_CONTAINER,
+    SECONDARY_CONTAINER,
+    SURFACE_GLASS,
+    PURE_SURFACE,
+}
+
+enum class FloatingBarStyle {
+    TONAL,
+    FROSTED_GLASS,
+    ACCENT_OUTLINE,
+    MINIMAL_FLAT,
 }
 
 enum class IconStyle {
