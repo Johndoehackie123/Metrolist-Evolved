@@ -1,3 +1,13 @@
+---v14.9.0
+# Metrolist Evolved 14.9.0
+Metrolist Evolved 14.9.0 overhauls **Android Live Updates** so it can either merge directly into the system Media Player notification or render as a rich `MediaStyle` player card, complete with deep visual customization and an interactive real-time preview in Settings.
+
+## Highlights
+- **Unified Media Player & MediaStyle Live Updates**: Choose between **Unified media player** (merges status-bar chip text, synced lyrics, sleep timer status, and dynamic accent color directly into Media3's single media player notification), **Media player card + status bar chip** (`MediaStyle` with large album art and compact transport buttons), or **Promoted Live Update progress capsule**
+- **Customizable Layout, Artwork, Accent & Controls**: Personalize text & lyric hierarchy (*Lyrics headline*, *Now Playing + Lyrics*, or *Classic player*), media control presets (*Full player* with Like/Previous/Play-Pause/Next, *Transport*, *Favorites*, *Compact*, *Minimal*), album cover shape (*Rounded*, *Circular vinyl*, *Square*, *Hidden*), dynamic artwork or app-theme accent tinting, progress bar style, upcoming lyric preview, and paused visibility
+- **More Status-Bar Chip Modes**: Added *Artist & song* and *Track progress percentage* alongside *Synced lyric*, *Remaining time*, *Elapsed time*, and *Compact song title*
+- **Interactive Live Preview & Test Notification**: Added a real-time **Live Preview** card in **Settings → Live Updates** showing both the Android 16 status-bar pill and media player card (synced with live playback, artwork colors, and transport controls) plus one-tap **Test notification** & **Clear** buttons
+
 ---v14.8.0
 # Metrolist Evolved 14.8.0
 Metrolist Evolved 14.8.0 integrates the latest upstream Metrolist features, engine upgrades, and bug fixes (579 commits through `63043778`) while expanding Metrolist Evolved's customizable UI toolkit with new Signature Themes, appearance presets, typography controls, custom corner geometry, Home hero layouts, floating bar finishes, and player lighting controls.

@@ -172,11 +172,19 @@ import com.metrolist.shared.constants.LikedSongsRecencyJsonKey
 import com.metrolist.shared.constants.ListenBrainzApiUrlKey
 import com.metrolist.shared.constants.ListenTogetherEnabledKey
 import com.metrolist.shared.constants.ListenTogetherServerMetadataKey
+import com.metrolist.shared.constants.LiveUpdatesAccentStyleKey
+import com.metrolist.shared.constants.LiveUpdatesActionPresetKey
+import com.metrolist.shared.constants.LiveUpdatesArtworkShapeKey
 import com.metrolist.shared.constants.LiveUpdatesChipModeKey
+import com.metrolist.shared.constants.LiveUpdatesContentLayoutKey
 import com.metrolist.shared.constants.LiveUpdatesEnabledKey
 import com.metrolist.shared.constants.LiveUpdatesLyricSourceKey
+import com.metrolist.shared.constants.LiveUpdatesNotificationModeKey
 import com.metrolist.shared.constants.LiveUpdatesPlaybackCapsuleKey
+import com.metrolist.shared.constants.LiveUpdatesProgressBarModeKey
 import com.metrolist.shared.constants.LiveUpdatesProgressTasksKey
+import com.metrolist.shared.constants.LiveUpdatesShowNextLyricKey
+import com.metrolist.shared.constants.LiveUpdatesShowWhenPausedKey
 import com.metrolist.shared.constants.LiveUpdatesSleepTimerKey
 import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.LyricsActiveByRealTimingKey
@@ -669,7 +677,21 @@ class Settings(
     var carLightsRearRole by preference(CarLightsRearRoleKey, CarLightRole.TERTIARY)
     var carLightsVivid by preference(CarLightsVividKey, true)
     var liveUpdatesEnabled by preference(LiveUpdatesEnabledKey, true)
+    var liveUpdatesNotificationMode by preference(
+        LiveUpdatesNotificationModeKey,
+        LiveUpdateNotificationMode.MEDIA_STYLE_COMPANION,
+    )
     var liveUpdatesPlaybackCapsule by preference(LiveUpdatesPlaybackCapsuleKey, true)
+    var liveUpdatesContentLayout by preference(LiveUpdatesContentLayoutKey, LiveUpdateContentLayout.NOW_PLAYING_LYRICS)
+    var liveUpdatesActionPreset by preference(LiveUpdatesActionPresetKey, LiveUpdateActionPreset.FULL_MEDIA)
+    var liveUpdatesArtworkShape by preference(LiveUpdatesArtworkShapeKey, LiveUpdateArtworkShape.ROUNDED)
+    var liveUpdatesAccentStyle by preference(LiveUpdatesAccentStyleKey, LiveUpdateAccentStyle.DYNAMIC_ARTWORK)
+    var liveUpdatesProgressBarMode by preference(
+        LiveUpdatesProgressBarModeKey,
+        LiveUpdateProgressBarMode.STYLED_SEGMENTS,
+    )
+    var liveUpdatesShowNextLyric by preference(LiveUpdatesShowNextLyricKey, true)
+    var liveUpdatesShowWhenPaused by preference(LiveUpdatesShowWhenPausedKey, false)
     var liveUpdatesChipMode by preference(LiveUpdatesChipModeKey, LiveUpdateChipMode.LYRICS_FIRST)
     var liveUpdatesLyricSource by preference(LiveUpdatesLyricSourceKey, DiscordLyricSource.ORIGINAL)
     var liveUpdatesSleepTimer by preference(LiveUpdatesSleepTimerKey, true)

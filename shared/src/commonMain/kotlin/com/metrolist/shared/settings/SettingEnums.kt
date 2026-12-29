@@ -367,11 +367,52 @@ enum class DiscordMemberListDisplay {
     APP_NAME,
 }
 
+enum class LiveUpdateNotificationMode {
+    UNIFIED_MEDIA_PLAYER,
+    MEDIA_STYLE_COMPANION,
+    PROMOTED_CAPSULE,
+}
+
+enum class LiveUpdateContentLayout {
+    LYRICS_HERO,
+    NOW_PLAYING_LYRICS,
+    CLASSIC_PLAYER,
+}
+
+enum class LiveUpdateActionPreset {
+    FULL_MEDIA,
+    TRANSPORT,
+    PAUSE_NEXT,
+    PAUSE_LIKE,
+    MINIMAL,
+}
+
+enum class LiveUpdateArtworkShape {
+    ROUNDED,
+    CIRCLE,
+    SQUARE,
+    HIDDEN,
+}
+
+enum class LiveUpdateAccentStyle {
+    DYNAMIC_ARTWORK,
+    APP_THEME,
+    MONOCHROME,
+}
+
+enum class LiveUpdateProgressBarMode {
+    STYLED_SEGMENTS,
+    CLASSIC_BAR,
+    HIDDEN,
+}
+
 enum class LiveUpdateChipMode {
     LYRICS_FIRST,
     REMAINING_TIME,
     ELAPSED_TIME,
     SONG_TITLE,
+    ARTIST_AND_SONG,
+    PROGRESS_PERCENT,
 }
 
 enum class SongShareLink { YOUTUBE_MUSIC, SONG_LINK }

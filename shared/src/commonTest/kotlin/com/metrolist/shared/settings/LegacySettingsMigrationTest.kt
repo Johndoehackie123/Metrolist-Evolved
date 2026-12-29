@@ -958,6 +958,34 @@ class LegacySettingsMigrationTest {
         assertEquals(MotionStyle.EXPRESSIVE, restored.motionStyle)
         assertTrue(restored.spinningNowPlayingArtwork)
     }
+
+    @Test
+    fun liveUpdatesMediaPlayerCustomizationsRoundTripCleanly() {
+        val settings = Settings(StrictTypedSettings(MapSettings()))
+        settings.liveUpdatesNotificationMode = LiveUpdateNotificationMode.UNIFIED_MEDIA_PLAYER
+        settings.liveUpdatesContentLayout = LiveUpdateContentLayout.LYRICS_HERO
+        settings.liveUpdatesActionPreset = LiveUpdateActionPreset.TRANSPORT
+        settings.liveUpdatesArtworkShape = LiveUpdateArtworkShape.CIRCLE
+        settings.liveUpdatesAccentStyle = LiveUpdateAccentStyle.APP_THEME
+        settings.liveUpdatesProgressBarMode = LiveUpdateProgressBarMode.CLASSIC_BAR
+        settings.liveUpdatesShowNextLyric = false
+        settings.liveUpdatesShowWhenPaused = true
+        settings.liveUpdatesChipMode = LiveUpdateChipMode.ARTIST_AND_SONG
+
+        val exported = settings.exportBackupSettings()
+        val restored = Settings(StrictTypedSettings(MapSettings()))
+        restored.importBackupSettings(exported)
+
+        assertEquals(LiveUpdateNotificationMode.UNIFIED_MEDIA_PLAYER, restored.liveUpdatesNotificationMode)
+        assertEquals(LiveUpdateContentLayout.LYRICS_HERO, restored.liveUpdatesContentLayout)
+        assertEquals(LiveUpdateActionPreset.TRANSPORT, restored.liveUpdatesActionPreset)
+        assertEquals(LiveUpdateArtworkShape.CIRCLE, restored.liveUpdatesArtworkShape)
+        assertEquals(LiveUpdateAccentStyle.APP_THEME, restored.liveUpdatesAccentStyle)
+        assertEquals(LiveUpdateProgressBarMode.CLASSIC_BAR, restored.liveUpdatesProgressBarMode)
+        assertFalse(restored.liveUpdatesShowNextLyric)
+        assertTrue(restored.liveUpdatesShowWhenPaused)
+        assertEquals(LiveUpdateChipMode.ARTIST_AND_SONG, restored.liveUpdatesChipMode)
+    }
 }
 
 private class StrictTypedSettings(
