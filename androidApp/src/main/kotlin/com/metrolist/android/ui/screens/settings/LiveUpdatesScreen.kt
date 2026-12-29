@@ -365,12 +365,9 @@ fun LiveUpdatesScreen(onNavigateBack: () -> Unit) {
                 dynamicArtworkAccent = dynamicArtworkAccent,
                 enabled = enabled,
                 hasLivePlayer = currentSong != null && playerConnection != null,
-                onPlayPauseClick = {
-                    val conn = playerConnection ?: return@LiveUpdateInteractivePreview
-                    if (isPlaying) conn.pause() else conn.play()
-                },
-                onPreviousClick = { playerConnection?.seekToPrevious() },
-                onNextClick = { playerConnection?.seekToNext() },
+                onPlayPauseClick = { playerConnection?.togglePlayPause() },
+                onPreviousClick = { playerConnection?.skipToPrevious() },
+                onNextClick = { playerConnection?.skipToNext() },
                 onLikeClick = { currentSong?.let(SongLikeState::toggleLike) },
                 onSendTestNotification = {
                     if (
