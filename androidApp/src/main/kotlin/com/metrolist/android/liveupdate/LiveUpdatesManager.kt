@@ -299,7 +299,8 @@ object LiveUpdatesManager {
                                     .allowHardware(false)
                                     .crossfade(false)
                                     .build()
-                            context.imageLoader.execute(request).image?.toBitmap()
+                            val result = context.imageLoader.execute(request)
+                            result.image?.toBitmap()
                         }.getOrNull()
                     }
                 cachedArtworkUrl = thumbnailUrl
