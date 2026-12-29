@@ -164,6 +164,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -198,7 +199,7 @@ fun LiveUpdatesScreen(onNavigateBack: () -> Unit) {
     val currentDuration by (playerConnection?.duration ?: flowOf(0L)).collectAsState(initial = 0L)
     val liveSleepTimer by (playerConnection?.sleepTimerState ?: flowOf(SleepTimerState())).collectAsState(initial = SleepTimerState())
     val lyricsRevision by DiscordLyricsTracker.revision.collectAsState()
-    val isCurrentSongLiked = currentSong?.id?.let { SongLikeState.isLikedAsState(it).value } ?: true
+    val isCurrentSongLiked = currentSong?.id?.let { SongLikeState.isLikedAsState(it) } ?: true
 
     var dynamicArtworkAccent by remember { mutableStateOf<Color?>(null) }
     LaunchedEffect(currentSong?.thumbnail, artworkShape) {
