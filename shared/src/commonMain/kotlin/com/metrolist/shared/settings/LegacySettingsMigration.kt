@@ -25,6 +25,20 @@ import com.metrolist.shared.constants.ExpressiveMiniPlayerToneKey
 import com.metrolist.shared.constants.FloatingBarStyleKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
 import com.metrolist.shared.constants.HomeHeroStyleKey
+import com.metrolist.shared.constants.LiveUpdatesAccentStyleKey
+import com.metrolist.shared.constants.LiveUpdatesActionPresetKey
+import com.metrolist.shared.constants.LiveUpdatesArtworkShapeKey
+import com.metrolist.shared.constants.LiveUpdatesChipModeKey
+import com.metrolist.shared.constants.LiveUpdatesContentLayoutKey
+import com.metrolist.shared.constants.LiveUpdatesEnabledKey
+import com.metrolist.shared.constants.LiveUpdatesLyricSourceKey
+import com.metrolist.shared.constants.LiveUpdatesNotificationModeKey
+import com.metrolist.shared.constants.LiveUpdatesPlaybackCapsuleKey
+import com.metrolist.shared.constants.LiveUpdatesProgressBarModeKey
+import com.metrolist.shared.constants.LiveUpdatesProgressTasksKey
+import com.metrolist.shared.constants.LiveUpdatesShowNextLyricKey
+import com.metrolist.shared.constants.LiveUpdatesShowWhenPausedKey
+import com.metrolist.shared.constants.LiveUpdatesSleepTimerKey
 import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.PlayerAmbientGlowIntensityKey
 import com.metrolist.shared.constants.PlayerAmbientGlowKey
@@ -218,6 +232,14 @@ private val enumTypes =
         DiscordLyricPrefixKey to DiscordLyricPrefix.entries.map { it.name },
         DiscordLyricSourceKey to DiscordLyricSource.entries.map { it.name },
         DiscordMemberListDisplayKey to DiscordMemberListDisplay.entries.map { it.name },
+        LiveUpdatesNotificationModeKey to LiveUpdateNotificationMode.entries.map { it.name },
+        LiveUpdatesContentLayoutKey to LiveUpdateContentLayout.entries.map { it.name },
+        LiveUpdatesActionPresetKey to LiveUpdateActionPreset.entries.map { it.name },
+        LiveUpdatesArtworkShapeKey to LiveUpdateArtworkShape.entries.map { it.name },
+        LiveUpdatesAccentStyleKey to LiveUpdateAccentStyle.entries.map { it.name },
+        LiveUpdatesProgressBarModeKey to LiveUpdateProgressBarMode.entries.map { it.name },
+        LiveUpdatesChipModeKey to LiveUpdateChipMode.entries.map { it.name },
+        LiveUpdatesLyricSourceKey to DiscordLyricSource.entries.map { it.name },
         "androidAutoPinnedPlaylistPlaybackMode" to AutomotivePinnedPlaylistPlaybackMode.entries.map { it.name },
     )
 
@@ -246,6 +268,12 @@ private val booleanKeys =
         PlayerGlassControlDockKey,
         DiscordShowLiveLyricsKey,
         DiscordShowNextLyricLineKey,
+        LiveUpdatesEnabledKey,
+        LiveUpdatesPlaybackCapsuleKey,
+        LiveUpdatesShowNextLyricKey,
+        LiveUpdatesShowWhenPausedKey,
+        LiveUpdatesSleepTimerKey,
+        LiveUpdatesProgressTasksKey,
         "enableHapticFeedback",
         "showMiniplayer",
         "miniplayerFocusMode",

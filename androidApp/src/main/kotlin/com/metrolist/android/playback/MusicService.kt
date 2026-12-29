@@ -3336,7 +3336,7 @@ class MusicService :
             if (::sleepTimerController.isInitialized) {
                 sleepTimerController.cancel()
             }
-            syncPlaybackLiveUpdates()
+            serviceScope.launch { syncPlaybackLiveUpdates() }
             if (!::player.isInitialized) stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -4928,11 +4928,26 @@ class MusicService :
             }
         }
         serviceScope.launch {
+            SongLikeState.likedSongsFlow.collect {
+                if (Settings.shared.liveUpdatesEnabled && Settings.shared.liveUpdatesPlaybackCapsule) {
+                    syncPlaybackLiveUpdates()
+                }
+            }
+        }
+        serviceScope.launch {
             combine(
                 snapshotFlow {
                     listOf(
                         Settings.shared.liveUpdatesEnabled,
+                        Settings.shared.liveUpdatesNotificationMode,
                         Settings.shared.liveUpdatesPlaybackCapsule,
+                        Settings.shared.liveUpdatesContentLayout,
+                        Settings.shared.liveUpdatesActionPreset,
+                        Settings.shared.liveUpdatesArtworkShape,
+                        Settings.shared.liveUpdatesAccentStyle,
+                        Settings.shared.liveUpdatesProgressBarMode,
+                        Settings.shared.liveUpdatesShowNextLyric,
+                        Settings.shared.liveUpdatesShowWhenPaused,
                         Settings.shared.liveUpdatesChipMode,
                         Settings.shared.liveUpdatesLyricSource,
                         Settings.shared.liveUpdatesSleepTimer,
@@ -4942,15 +4957,18 @@ class MusicService :
                 player.isPlaying,
                 castManager.state.map { it.isConnected to it.isPlaying }.distinctUntilChanged(),
                 sleepTimerController.state.map { it.isActive }.distinctUntilChanged(),
-            ) { _, song, localPlaying, (castConnected, castPlaying), timerActive ->
+            ) { config, song, localPlaying, (castConnected, castPlaying), timerActive ->
                 val effectivePlaying = if (castConnected) castPlaying else localPlaying
-                Triple(song != null, effectivePlaying, timerActive)
+                listOf(config, song?.id, song?.thumbnail, effectivePlaying, timerActive)
             }.distinctUntilChanged()
-                .collectLatest { (hasSong, playing, timerActive) ->
+                .collectLatest {
                     syncPlaybackLiveUpdates()
-                    if (!Settings.shared.liveUpdatesEnabled || !hasSong) return@collectLatest
-                    val shouldTickPlayback = Settings.shared.liveUpdatesPlaybackCapsule && playing
-                    val shouldTickTimer = Settings.shared.liveUpdatesSleepTimer && timerActive
+                    val settings = Settings.shared
+                    if (!settings.liveUpdatesEnabled || player.currentSong.value == null) return@collectLatest
+                    val cast = castManager.state.value.takeIf { it.isConnected }
+                    val playing = cast?.isPlaying ?: player.isPlaying.value
+                    val shouldTickPlayback = settings.liveUpdatesPlaybackCapsule && playing
+                    val shouldTickTimer = settings.liveUpdatesSleepTimer && sleepTimerController.state.value.isActive
                     if (!shouldTickPlayback && !shouldTickTimer) return@collectLatest
                     while (isActive) {
                         delay(1_200.milliseconds)
@@ -4960,7 +4978,7 @@ class MusicService :
         }
     }
 
-    private fun syncPlaybackLiveUpdates() {
+    private suspend fun syncPlaybackLiveUpdates() {
         val settings = Settings.shared
         if (!settings.liveUpdatesEnabled || !::player.isInitialized || !::sleepTimerController.isInitialized) {
             LiveUpdatesManager.cancelPlaybackLiveUpdate(this)
@@ -4980,11 +4998,12 @@ class MusicService :
         val durationMs = cast?.durationMs ?: player.duration.value
         val artistName = song.artists.displayNames().ifEmpty { getString(R.string.unknown_artist) }
 
-        if (settings.liveUpdatesPlaybackCapsule && isPlaying) {
+        val shouldResolveLyrics = settings.liveUpdatesPlaybackCapsule && (isPlaying || settings.liveUpdatesShowWhenPaused)
+        if (shouldResolveLyrics) {
             DiscordLyricsTracker.ensureLoaded(song, force = true) { lyricsRepository }
         }
         val activeLyric =
-            if (settings.liveUpdatesPlaybackCapsule && isPlaying) {
+            if (shouldResolveLyrics) {
                 DiscordLyricsTracker.resolveActiveLyric(
                     songId = song.id,
                     positionMs = positionMs,
@@ -4996,6 +5015,17 @@ class MusicService :
             } else {
                 null
             }
+
+        val (artworkBitmap, artworkAccentArgb) =
+            LiveUpdatesManager.resolveArtworkAndAccent(
+                context = this,
+                thumbnailUrl = song.thumbnail,
+                artworkShape = settings.liveUpdatesArtworkShape,
+            )
+
+        val canPrev = media3Player?.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS) != false
+        val canNext = media3Player?.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT) != false
+        val isLiked = SongLikeState.isLiked(song.id)
 
         LiveUpdatesManager.syncPlaybackLiveUpdate(
             context = this,
@@ -5011,7 +5041,16 @@ class MusicService :
                     activeLyricLine = activeLyric?.currentLine,
                     nextLyricLine = activeLyric?.nextLine,
                     sleepTimer = sleepTimerController.state.value,
+                    thumbnailUrl = song.thumbnail,
+                    artworkBitmap = artworkBitmap,
+                    accentColorArgb = artworkAccentArgb,
+                    isLiked = isLiked,
+                    canSkipPrevious = canPrev,
+                    canSkipNext = canNext,
                 ),
+            onUnifiedStateChanged = {
+                mediaNotificationProvider?.refreshLiveUpdateDecoration()
+            },
         )
     }
 }

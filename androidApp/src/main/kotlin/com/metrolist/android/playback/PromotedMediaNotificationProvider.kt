@@ -19,6 +19,7 @@ import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.metrolist.android.R
+import com.metrolist.android.liveupdate.LiveUpdatesManager
 import kotlin.math.abs
 
 @UnstableApi
@@ -113,11 +114,21 @@ internal class PromotedMediaNotificationProvider(
 
     override fun getNotificationChannelInfo(): MediaNotification.Provider.NotificationChannelInfo = delegate.notificationChannelInfo
 
+    internal fun refreshLiveUpdateDecoration() {
+        val current = cachedNotification ?: return
+        if (LiveUpdatesManager.applyToMediaSessionNotification(context, current.notification)) {
+            latestCallback?.onNotificationChanged(current)
+            notificationUpdatedListener?.invoke(current)
+        }
+    }
+
     private fun MediaNotification.promoteIfPlaying(mediaSession: MediaSession): MediaNotification {
-        if (!mediaSession.player.isPlaying) return this
-        // Now-playing integrations such as Diffuse only track media notifications marked ongoing.
-        notification.flags = notification.flags or Notification.FLAG_ONGOING_EVENT
-        if (Build.VERSION.SDK_INT >= 36) notification.extras.putBoolean(NotificationCompat.EXTRA_REQUEST_PROMOTED_ONGOING, true)
+        if (mediaSession.player.isPlaying) {
+            // Now-playing integrations such as Diffuse only track media notifications marked ongoing.
+            notification.flags = notification.flags or Notification.FLAG_ONGOING_EVENT
+            if (Build.VERSION.SDK_INT >= 36) notification.extras.putBoolean(NotificationCompat.EXTRA_REQUEST_PROMOTED_ONGOING, true)
+        }
+        LiveUpdatesManager.applyToMediaSessionNotification(context, notification)
         return this
     }
 }

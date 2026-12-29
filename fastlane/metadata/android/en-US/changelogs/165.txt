@@ -1,0 +1,5 @@
+Metrolist Evolved 14.9.0 upgrades Live Updates with Media Player integration, rich customization, and a live preview.
+
+• Unified Media Player mode (single media notification + Live Update chip & lyrics) or MediaStyle companion card
+• Customize text hierarchy, transport & Like buttons, album artwork shape, dynamic accent color & progress bar
+• Interactive Live Update & status-bar chip preview in Settings with real playback sync & one-tap test notification
