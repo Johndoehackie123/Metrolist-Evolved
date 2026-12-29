@@ -151,7 +151,6 @@ import com.metrolist.shared.generated.resources.live_updates_system_section
 import com.metrolist.shared.generated.resources.live_updates_system_unsupported
 import com.metrolist.shared.generated.resources.live_updates_system_unsupported_desc
 import com.metrolist.shared.generated.resources.live_updates_title
-import com.metrolist.shared.model.displayNames
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.DiscordLyricSource
 import com.metrolist.shared.settings.LiveUpdateAccentStyle
@@ -162,6 +161,7 @@ import com.metrolist.shared.settings.LiveUpdateContentLayout
 import com.metrolist.shared.settings.LiveUpdateNotificationMode
 import com.metrolist.shared.settings.LiveUpdateProgressBarMode
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
