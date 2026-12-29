@@ -30,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -200,6 +201,7 @@ class LiveUpdatesManagerTest {
     @Test
     fun unifiedMediaPlayerModeDecoratesMediaSessionNotificationWithoutPostingDuplicate() {
         val context = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val settings = Settings.shared
         settings.liveUpdatesEnabled = true
         settings.liveUpdatesNotificationMode = LiveUpdateNotificationMode.UNIFIED_MEDIA_PLAYER
@@ -224,6 +226,7 @@ class LiveUpdatesManagerTest {
         LiveUpdatesManager.syncPlaybackLiveUpdate(
             context = context,
             input = input,
+            settings = settings,
             onUnifiedStateChanged = { unifiedCallbackCount++ },
         )
         assertEquals(1, unifiedCallbackCount)

@@ -549,10 +549,10 @@ object LiveUpdatesManager {
     fun syncPlaybackLiveUpdate(
         context: Context,
         input: PlaybackLiveUpdateInput?,
+        settings: Settings = Settings.shared,
         nowWallClockMs: Long = System.currentTimeMillis(),
         onUnifiedStateChanged: (() -> Unit)? = null,
     ) {
-        val settings = Settings.shared
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (!settings.liveUpdatesEnabled || !hasNotificationPermission(context) || input == null) {
             latestUnifiedState = null
